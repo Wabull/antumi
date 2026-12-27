@@ -2,6 +2,7 @@ import { createElement } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createRpcClient, Task, type RpcConnection } from '@antumi/protocol'
 import { ChatMarkdown, ChatRoots } from './ChatMarkdown'
+import { ChatRunScope } from './ChatCodeRun'
 import { parseSvgDimensions } from './ChatDiagram'
 import { TaskPlanCard } from './TaskPlanCard'
 import { FileMarkdown } from './FileMarkdown'
@@ -32,7 +33,7 @@ vi.mock('../core-store', async (load) => {
 const originalPreferences = usePreferences.getState()
 afterEach(() => usePreferences.setState(originalPreferences))
 
-const render = (text: string) => renderToStaticMarkup(createElement(ChatMarkdown, { text, highlight: false }))
+const render = (text: string, conversationId?: string) => renderToStaticMarkup(createElement(ChatMarkdown, { text, highlight: false, conversationId }))
 const url = 'https://example.com/design'
 
 it('shows a picture on a server, which no file manager here can', () => {
@@ -107,6 +108,55 @@ describe('inline visualization replies', () => {
     expect(html).toContain('<p>After</p>')
     expect(html).toContain('code__pre')
     expect(html.match(/visualize/g)?.length).toBe(1)
+  })
+})
+
+describe('code wrapping in desktop chat', () => {
+  it('gives adjacent highlighted and plain fences their own unpressed toggle beside Copy', () => {
+    const html = renderToStaticMarkup(createElement(ChatMarkdown, {
+      text: 'Inline `sample`.\n\n```js\nconst url = "https://example.com/?a=1&b=2"\n```\n\n```\n' + 'token'.repeat(40) + '\n```',
+      conversationId: 'chat'
+    }))
+    const toggles = [...html.matchAll(/<button type="button" class="chat-code-wrap" aria-pressed="false" aria-controls="([^"]+)">[^<]+<\/button><button type="button" class="copy-button"/g)]
+    expect(toggles).toHaveLength(2)
+    expect(new Set(toggles.map(([, id]) => id)).size).toBe(2)
+    expect(html.match(/data-wrap="false"/g)).toHaveLength(2)
+    for (const [, id] of toggles) expect(html).toContain(`<pre class="code__pre" id="${id}">`)
+    expect(html).toContain('<code>sample</code>')
+    expect(html).toContain('hljs-keyword')
+    expect(html).toContain('https://example.com/?a=1&amp;b=2')
+  })
+
+  it('keeps Run and its menu beside Wrap and Copy for a runnable shell fence', () => {
+    const html = renderToStaticMarkup(createElement(ChatRunScope.Provider, { value: { key: 'chat', cwd: '/work' } },
+      createElement(ChatMarkdown, { text: '```bash\nprintf sample\n```', runnable: true, conversationId: 'chat' })))
+    expect(html).toMatch(/class="chat-code-run-button".*class="chat-code-run-more".*class="chat-code-wrap".*class="copy-button"/)
+  })
+
+  it('limits Wrap to fences, including a tilde fence in a quote', () => {
+    const html = render('    ```\n    indented sample\n    ```\n\n>   ~~~\n>   quoted sample\n>   ~~~\n\n```skill\nraw skill preview\n```', 'chat')
+    expect(html.match(/class="copy-button"/g)).toHaveLength(3)
+    expect(html.match(/class="chat-code-wrap"/g)).toHaveLength(1)
+    expect(html).toMatch(/<blockquote>\s*<div class="chat-code" data-wrap="false">.*<code>quoted sample/s)
+  })
+
+  it('keeps code actions on shared Markdown surfaces outside conversation replies', () => {
+    const html = render('```text\nsample\n```')
+    expect(html).toContain('class="copy-button"')
+    expect(html).not.toContain('class="chat-code-wrap"')
+  })
+
+  it('preserves the ordinary code actions in the web renderer', () => {
+    const { antumi } = window
+    Object.assign(window, { antumi: { platform: 'web' } })
+    try {
+      const html = render('```text\nsample\n```', 'chat')
+      expect(html).toContain('class="copy-button"')
+      expect(html).not.toContain('class="chat-code-wrap"')
+      expect(html).not.toContain('data-wrap')
+    } finally {
+      Object.assign(window, { antumi })
+    }
   })
 })
 
@@ -263,16 +313,19 @@ describe('chat link presentation', () => {
     const box = '┌──────────┐\n│ 中文框图 │\n└──────────┘'
     const settled = renderToStaticMarkup(createElement(ChatMarkdown, {
       text: `\`\`\`text\n${box}\n\`\`\`\n\n\`\`\`Mermaid\nflowchart LR\n  A --> B\n\`\`\``,
-      highlight: true
+      highlight: true,
+      conversationId: 'chat'
     }))
     expect(settled).toContain('class="chat-code chat-diagram chat-box-diagram"')
     expect(settled).toContain('class="box-diagram-svg"')
     expect(settled).toContain('class="chat-code chat-diagram"')
     expect(settled).toContain('<span class="chat-code-language">mermaid</span>')
+    expect(settled).not.toContain('class="chat-code-wrap"')
 
     // While streaming (highlight: false), box diagrams stay plain code blocks so partial frames do not flicker.
-    const streaming = render(`\`\`\`text\n${box}\n\`\`\``)
+    const streaming = render(`\`\`\`text\n${box}\n\`\`\`\n\n\`\`\`mermaid\nflowchart LR\n  A --> B\n\`\`\``, 'chat')
     expect(streaming).not.toContain('box-diagram-svg')
+    expect(streaming).not.toContain('class="chat-code-wrap"')
     expect(streaming).toContain('中文框图')
 
     expect(parseSvgDimensions('<svg viewBox="0 0 1240.4 680.2" width="100%"></svg>')).toEqual({ width: 1241, height: 681 })
@@ -320,8 +373,11 @@ describe('skill code blocks', () => {
       expect(card).toContain('>notes</span>')
       expect(card).toContain('Use it.')
       expect(card).not.toContain('class="chat-code"')
+      expect(card).not.toContain('class="chat-code-wrap"')
 
-      expect(renderToStaticMarkup(createElement(ChatMarkdown, { text, highlight: false, conversationId: '11111111-1111-4111-8111-111111111111' }))).not.toContain('chat-skill-card')
+      const streaming = render(text, '11111111-1111-4111-8111-111111111111')
+      expect(streaming).not.toContain('chat-skill-card')
+      expect(streaming).not.toContain('class="chat-code-wrap"')
       expect(renderToStaticMarkup(createElement(ChatMarkdown, { text, highlight: true }))).not.toContain('chat-skill-card')
       connect([])
       expect(renderToStaticMarkup(createElement(ChatMarkdown, { text, highlight: true, conversationId: '11111111-1111-4111-8111-111111111111' }))).not.toContain('chat-skill-card')

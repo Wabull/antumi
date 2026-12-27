@@ -1,5 +1,5 @@
 import { t, tr, useLocale } from '../i18n'
-import { createContext, memo, useContext, useState, type ReactNode } from 'react'
+import { createContext, memo, useContext, useId, useState, type ComponentProps, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import Markdown, { defaultUrlTransform, type Components } from 'react-markdown'
 import rehypeHighlight from 'rehype-highlight'
@@ -167,9 +167,10 @@ const chatRemarkPlugins = [...remarkPlugins, remarkMathSyntax, remarkChatHtml, r
 
 // Whether the text is final: a reply still streaming draws no diagram, it would redraw at every delta.
 const ChatSettled = createContext(true)
+const ChatMarkdownSource = createContext('')
 
-// The conversation a reply belongs to, so a block it wrote as a skill can be read back and saved.
-const ChatSkillConversation = createContext<string | null>(null)
+// Ties chat actions, such as saving a skill, to their conversation.
+const ChatConversationId = createContext<string | null>(null)
 
 // Blocks show their own linked images; a paragraph or list item looks only at its inline content.
 const BLOCKS = new Set(['p', 'ul', 'ol', 'pre', 'blockquote', 'table', 'div'])
@@ -204,8 +205,30 @@ function urlTransform(url: string, windowsPaths: boolean): string {
   return kind === 'app' ? url : defaultUrlTransform(url)
 }
 
-// A web link goes to the browser; a file's link and image are Antumi's to show. A code block
-// carries its language and a copy button above it.
+function ChatCodeBlock({ language, source, pre, wrapAvailable }: { language: string | null; source: string; pre: ComponentProps<'pre'>; wrapAvailable: boolean }) {
+  const [wrapped, setWrapped] = useState(false)
+  const codeId = useId()
+  const command = blockCommand(language, source)
+  return (
+    <div className="chat-code" data-wrap={wrapAvailable ? wrapped : undefined}>
+      <div className="chat-code-header">
+        <span className="chat-code-language">{language ?? ''}</span>
+        <span className="chat-code-actions">
+          {command && <ChatCodeRun command={command} />}
+          {wrapAvailable && (
+            <button type="button" className="chat-code-wrap" aria-pressed={wrapped} aria-controls={codeId} onClick={() => setWrapped((previous) => !previous)}>
+              {t('ChatMarkdown.wrapCode')}
+            </button>
+          )}
+          <CopyButton text={source} label={t('ChatContextMenu.copyCode')} />
+        </span>
+      </div>
+      <pre className="code__pre" {...pre} id={wrapAvailable ? codeId : pre.id} />
+    </div>
+  )
+}
+
+// A web link goes to the browser; a file's link and image are Antumi's to show.
 const components: Components = {
   a: ({ node: _node, href, title, className, children }) => <ChatLink href={href} title={title} className={className}>{children}</ChatLink>,
   img: ({ node: _node, src, alt }) => <ReplyImage src={typeof src === 'string' ? src : undefined} alt={alt} />,
@@ -228,10 +251,10 @@ const components: Components = {
   },
   pre: ({ node, ...props }) => {
     const settled = useContext(ChatSettled)
-    const conversationId = useContext(ChatSkillConversation)
+    const conversationId = useContext(ChatConversationId)
+    const markdown = useContext(ChatMarkdownSource)
     const learned = useCore((state) => state.rpc?.features.includes('skills-learned') ?? false)
     const { language, source, diagram, boxDiagram } = codeBlockOf(node)
-    const command = blockCommand(language, source)
     // A block tagged skill is a SKILL.md waiting to be learned, and the card is the only way into the library.
     // Only once the reply is final, and only where a conversation is named to save it to: a block still
     // streaming would redraw at every delta, and one outside a conversation has nowhere to save it.
@@ -240,18 +263,11 @@ const components: Components = {
     }
     if (diagram) return <SettledDiagram source={source} code={<pre className="code__pre" {...props} />} />
     if (boxDiagram) return <SettledBoxDiagram language={language} source={source} code={<pre className="code__pre" {...props} />} />
-    return (
-      <div className="chat-code">
-        <div className="chat-code-header">
-          <span className="chat-code-language">{language ?? ''}</span>
-          <span className="chat-code-actions">
-            {command && <ChatCodeRun command={command} />}
-            <CopyButton text={source} label={t('ChatContextMenu.copyCode')} />
-          </span>
-        </div>
-        <pre className="code__pre" {...props} />
-      </div>
-    )
+    // An untagged fence and an indented code block have the same rendered markup.
+    const start = node?.position?.start.offset
+    const wrapAvailable = conversationId !== null && globalThis.window?.antumi?.platform !== 'web' && language !== 'skill' && start !== undefined
+      && (markdown.startsWith('```', start) || markdown.startsWith('~~~', start))
+    return <ChatCodeBlock language={language} source={source} pre={props} wrapAvailable={wrapAvailable} />
   }
 }
 
@@ -273,7 +289,7 @@ type ChatMarkdownProps = {
   highlight?: boolean
   runnable?: boolean
   visualization?: VisualizationScope
-  // The conversation the reply belongs to, where a block tagged skill can be saved as a skill.
+  // The conversation the reply belongs to, when rendering a chat reply.
   conversationId?: string
 }
 
@@ -301,11 +317,15 @@ export const ChatMarkdown = memo(function ChatMarkdown({ text, highlight = true,
     <MarkdownSurface theme={theme} packs={packs}>
       <ChatRunnable.Provider value={runnable}>
         <ChatSettled.Provider value={highlight}>
-          <ChatSkillConversation.Provider value={conversationId ?? null}>
+          <ChatConversationId.Provider value={conversationId ?? null}>
             {(visualization ? codexVisualizations(text, !highlight) : [{ kind: 'markdown' as const, text }]).map((part, index) => part.kind === 'visualization' && visualization
               ? <ChatVisualization key={`${index}:${part.reference.path}`} scope={visualization} reference={part.reference} />
-              : part.kind === 'markdown' ? <Markdown key={index} remarkPlugins={chatRemarkPlugins} rehypePlugins={highlight ? rehypePlugins : streamingRehypePlugins} components={components} urlTransform={transform}>{part.text}</Markdown> : null)}
-          </ChatSkillConversation.Provider>
+              : part.kind === 'markdown' ? (
+                <ChatMarkdownSource.Provider key={index} value={part.text}>
+                  <Markdown remarkPlugins={chatRemarkPlugins} rehypePlugins={highlight ? rehypePlugins : streamingRehypePlugins} components={components} urlTransform={transform}>{part.text}</Markdown>
+                </ChatMarkdownSource.Provider>
+              ) : null)}
+          </ChatConversationId.Provider>
         </ChatSettled.Provider>
       </ChatRunnable.Provider>
     </MarkdownSurface>
