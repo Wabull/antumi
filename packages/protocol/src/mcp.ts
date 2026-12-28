@@ -98,7 +98,9 @@ export const McpProbe = z.object({
   stderr: z.string().nullable(),
   at: z.number(),
   signInRequired: z.boolean().optional(),
-  failure: McpProbeFailure.optional()
+  // A future core's failure variant is an enhancement: drop only that optional detail and keep
+  // the result, legacy error text included, readable.
+  failure: McpProbeFailure.optional().catch(undefined)
 })
 export type McpProbe = z.infer<typeof McpProbe>
 

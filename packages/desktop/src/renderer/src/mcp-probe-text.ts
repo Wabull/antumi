@@ -1,4 +1,4 @@
-import type { McpProbe, McpProbeCause, McpProbeFailure } from '@antumi/protocol'
+import { McpProbeFailure, type McpProbe, type McpProbeCause } from '@antumi/protocol'
 import { t } from './i18n'
 import { labelValue, parenthesized } from './text-punctuation'
 
@@ -22,7 +22,9 @@ function failureText(failure: McpProbeFailure): string {
   return labelValue(t('McpSettingsSection.probeStageFailed', { stage: failure.stage }), causeText(failure.cause))
 }
 
-// Older cores and cached results have only error, which is shown as it came.
+// Older cores and cached results have only error, which is shown as it came. A structured failure
+// is an enhancement, so an unknown future shape falls back to that legacy text too.
 export function mcpProbeErrorText(probe: Pick<McpProbe, 'error' | 'failure'>): string {
-  return probe.failure ? failureText(probe.failure) : probe.error ?? ''
+  const failure = probe.failure === undefined ? null : McpProbeFailure.safeParse(probe.failure)
+  return failure?.success ? failureText(failure.data) : probe.error ?? ''
 }

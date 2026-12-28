@@ -3,11 +3,7 @@
 // messages. The session the server names at initialize goes on every later request.
 import type { McpProbeCause } from '@antumi/protocol'
 
-export class McpHttpError extends Error {
-  constructor(message: string, readonly failure: Extract<McpProbeCause, { kind: 'unreachable' | 'http' }>) {
-    super(message)
-  }
-}
+export type McpHttpFailure = Extract<McpProbeCause, { kind: 'unreachable' | 'http' }>
 
 const SESSION_HEADER = 'mcp-session-id'
 const VERSION_HEADER = 'mcp-protocol-version'
@@ -38,8 +34,9 @@ export class McpHttpSession {
 
   // Sends one message, handing each message the server answers with to `received`; resolves once
   // the server has said all it will for it. A request the server fails is answered with an error
-  // here, so whoever sent it is not left waiting.
-  async send(message: Message, received: (message: Message) => void, signal?: AbortSignal): Promise<void> {
+  // here, so whoever sent it is not left waiting. onFailure is an observation hook for a probe;
+  // without it the thrown errors are the transport's own, unchanged.
+  async send(message: Message, received: (message: Message) => void, signal?: AbortSignal, onFailure?: (failure: McpHttpFailure) => void): Promise<void> {
     let response: Response
     const post = () => this.fetchImpl(this.url, {
       method: 'POST',
@@ -55,17 +52,18 @@ export class McpHttpSession {
         if (renewed) { await response.body?.cancel().catch(() => {}); response = await post() }
       }
     } catch (error) {
-      const text = `连不上 ${this.url}：${reason(error)}`
-      if (isRequest(message)) received(failure(message, text))
-      throw new McpHttpError(text, unreachableFailure(this.url, error))
+      if (isRequest(message)) received(failure(message, `连不上 ${this.url}：${reason(error)}`))
+      onFailure?.(unreachableFailure(this.url, error))
+      throw error
     }
     const session = response.headers.get(SESSION_HEADER)
     if (session) this.session = session
     this.lastStatus = response.ok ? null : response.status
     if (!response.ok) {
       const text = (await response.text().catch(() => '')).slice(0, 500)
-      const error = new McpHttpError(`HTTP ${response.status}${text ? `：${text}` : ''}`, { kind: 'http', status: response.status, detail: text || null })
+      const error = new Error(`HTTP ${response.status}${text ? `：${text}` : ''}`)
       if (isRequest(message)) received(failure(message, error.message))
+      onFailure?.({ kind: 'http', status: response.status, detail: text || null })
       throw error
     }
     const take = (reply: Message) => {

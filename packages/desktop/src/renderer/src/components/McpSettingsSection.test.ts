@@ -249,6 +249,24 @@ describe('MCP connection test diagnostics', () => {
     expect(place.node.textContent).toContain(`Connection failed: ${legacy.error}`)
     expect(place.node.textContent).not.toContain('Initialization failed')
   })
+
+  it('falls back to the legacy error when a future structured failure is unrecognized', async () => {
+    const future = {
+      ok: false, tools: [], stderr: null, at: 1, error: '初始化失败：HTTP 401：no token',
+      failure: { kind: 'future-variant', detail: 'unknown to this client' }
+    }
+    const core = fakeCore({ 'mcpServers.probe': () => future }, ['mcp-servers'])
+    testCore.setState({
+      connection: 'connected', rpc: core.rpc,
+      mcpServers: [httpServer('future', 'http://127.0.0.1:9/mcp')]
+    })
+    await setLanguage('en')
+    const place = mount()
+    await probeExisting(place)
+    await waitFor(() => place.node.textContent.includes(future.error), 'the legacy error')
+    expect(place.node.textContent).toContain(`Connection failed: ${future.error}`)
+    expect(place.node.textContent).not.toContain('future-variant')
+  })
 })
 
 describe('generated MCP probe text', () => {
@@ -274,5 +292,13 @@ describe('generated MCP probe text', () => {
     expect(mcpProbeErrorText({ error: '', failure: { stage: null, cause: { kind: 'exited', code: 3 } } })).toBe('进程退出了（3）')
     expect(mcpProbeErrorText({ error: '', failure: { stage: null, cause: { kind: 'exited', code: null } } })).toBe('进程退出了（信号）')
     expect(mcpProbeErrorText({ error: '', failure: { stage: null, cause: { kind: 'timeout', seconds: 0 } } })).toBe('0 秒内没有回应')
+  })
+
+  it('uses the legacy error for an unrecognized future failure shape', () => {
+    const future: Pick<McpProbe, 'error' | 'failure'> = JSON.parse(JSON.stringify({
+      error: 'legacy text stays readable',
+      failure: { kind: 'future-variant', payload: { detail: 'ignored' } }
+    }))
+    expect(mcpProbeErrorText(future)).toBe('legacy text stays readable')
   })
 })

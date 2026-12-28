@@ -3,7 +3,7 @@ import os from 'node:os'
 import readline from 'node:readline'
 import type { McpProbe, McpProbeCause, McpProbeFailure, McpProbeStage } from '@antumi/protocol'
 import { planLaunch } from '@antumi/protocol/node'
-import { McpHttpError, McpHttpSession } from './mcp-http'
+import { McpHttpSession, type McpHttpFailure } from './mcp-http'
 import type { ResolvedMcpServer } from './mcp-servers'
 import { pluginEnvironment } from './plugin-process'
 
@@ -18,6 +18,14 @@ type Exchange = (message: Message) => Promise<Message | null>
 
 class ProbeError extends Error {
   constructor(message: string, readonly failure: McpProbeFailure) {
+    super(message)
+  }
+}
+
+// Carries a structured transport failure from the probe's HTTP adapter to the stage wrapper;
+// the shared session itself keeps throwing its original errors for the agent bridge.
+class TransportError extends Error {
+  constructor(message: string, readonly failure: McpHttpFailure) {
     super(message)
   }
 }
@@ -46,7 +54,7 @@ function failedCause(stage: McpProbeStage, cause: McpProbeCause): ProbeError {
 
 function knownFailure(error: unknown): ProbeError | null {
   if (error instanceof ProbeError) return error
-  if (error instanceof McpHttpError) return new ProbeError(error.message, { stage: null, cause: error.failure })
+  if (error instanceof TransportError) return new ProbeError(error.message, { stage: null, cause: error.failure })
   return null
 }
 
@@ -82,7 +90,7 @@ async function request(exchange: Exchange, message: Message, stage: McpProbeStag
   try {
     return await exchange(message)
   } catch (error) {
-    if (error instanceof McpHttpError) throw failedCause(stage, error.failure)
+    if (error instanceof TransportError) throw failedCause(stage, error.failure)
     throw error
   }
 }
@@ -186,12 +194,24 @@ function openHttp(transport: Extract<ResolvedMcpServer['transport'], { type: 'ht
   return {
     exchange: async (message) => {
       let reply: Message | null = null
+      let transportFailure: McpHttpFailure | null = null
       // A refused request is answered with an error as well as thrown: the answer says which step.
-      const sent = session.send(message, (received) => { if (received.id === message.id) reply = received })
-      await sent.catch((error: unknown) => { if (error instanceof McpHttpError || !reply) throw error })
+      const sent = session.send(message, (received) => { if (received.id === message.id) reply = received }, undefined, (failure) => { transportFailure = failure })
+      await sent.catch((error: unknown) => {
+        if (transportFailure) throw new TransportError(legacyCause(transportFailure), transportFailure)
+        if (!reply) throw error
+      })
       return reply
     },
-    notify: (message) => session.send(message, () => {}),
+    notify: async (message) => {
+      let transportFailure: McpHttpFailure | null = null
+      try {
+        await session.send(message, () => {}, undefined, (failure) => { transportFailure = failure })
+      } catch (error) {
+        if (transportFailure) throw new TransportError(error instanceof Error ? error.message : String(error), transportFailure)
+        throw error
+      }
+    },
     stderr: () => null,
     refused: () => session.refused(),
     close: () => session.close()

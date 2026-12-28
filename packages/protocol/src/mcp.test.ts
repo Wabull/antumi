@@ -18,4 +18,23 @@ describe('McpProbe', () => {
     }
     expect(McpProbe.parse(result)).toEqual(result)
   })
+
+  it('drops an unknown future failure variant but keeps the legacy error readable', () => {
+    const future = {
+      ok: false, tools: [], stderr: null, at: 1, error: '初始化失败：HTTP 401：no token',
+      failure: { kind: 'future-cause', detail: 'not known to this client' }
+    }
+    const parsed = McpProbe.parse(future)
+    expect(parsed).toMatchObject({ ok: false, tools: [], stderr: null, at: 1, error: '初始化失败：HTTP 401：no token' })
+    expect(parsed.failure).toBeUndefined()
+  })
+
+  it('still rejects invalid unrelated fields when the failure variant is unknown', () => {
+    const future = {
+      ok: false, tools: [], stderr: null, at: 1, error: 'legacy',
+      failure: { kind: 'future-cause' }
+    }
+    expect(() => McpProbe.parse({ ...future, tools: 'not-an-array' })).toThrow()
+    expect(() => McpProbe.parse({ ...future, at: 'later' })).toThrow()
+  })
 })
