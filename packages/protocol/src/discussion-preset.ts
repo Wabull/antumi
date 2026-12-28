@@ -4,7 +4,6 @@ import {
   DEFAULT_DISCUSSION_ROUNDS,
   DiscussionFormat,
   DiscussionMemberFields,
-  DiscussionRequirementPreset,
   MAX_DISCUSSION_MEMBERS,
   MAX_DISCUSSION_REQUIREMENTS,
   MAX_DISCUSSION_ROUNDS,
@@ -23,10 +22,7 @@ export const DiscussionPresetFields = z.object({
   format: DiscussionFormat.default('roundtable'),
   maxRounds: z.number().int().min(1).max(MAX_DISCUSSION_ROUNDS).default(DEFAULT_DISCUSSION_ROUNDS),
   anonymous: z.boolean().default(false),
-  requirements: z.string().trim().max(MAX_DISCUSSION_REQUIREMENTS).default(DEFAULT_DISCUSSION_REQUIREMENTS),
-  // True when the requirements are the shipped default rather than authored or cleared text.
-  requirementsDefault: z.boolean().optional(),
-  requirementsPreset: DiscussionRequirementPreset.optional()
+  requirements: z.string().trim().max(MAX_DISCUSSION_REQUIREMENTS).default(DEFAULT_DISCUSSION_REQUIREMENTS)
 }).superRefine((fields, ctx) => {
   if (fields.chair >= fields.members.length) {
     ctx.addIssue({
@@ -49,7 +45,7 @@ export type DiscussionPreset = z.infer<typeof DiscussionPreset>
 // Copies only reusable discussion settings from a running or historical group chat; topic,
 // projectPaths, attachments, posts, formerMembers and runtime state stay on the instance.
 export function discussionPresetFieldsFrom(
-  discussion: Pick<Discussion, 'members' | 'chairId' | 'format' | 'maxRounds' | 'anonymous' | 'requirements' | 'requirementsDefault' | 'requirementsPreset'>,
+  discussion: Pick<Discussion, 'members' | 'chairId' | 'format' | 'maxRounds' | 'anonymous' | 'requirements'>,
   name: string,
   description = ''
 ): z.output<typeof DiscussionPresetFields> {
@@ -71,10 +67,6 @@ export function discussionPresetFieldsFrom(
     format: discussion.format ?? 'roundtable',
     maxRounds: discussion.maxRounds,
     anonymous: discussion.anonymous,
-    requirements: discussion.requirements ?? DEFAULT_DISCUSSION_REQUIREMENTS,
-    ...(discussion.requirementsDefault !== undefined
-      ? { requirementsDefault: discussion.requirementsDefault }
-      : discussion.requirements === undefined && discussion.requirementsPreset === undefined ? { requirementsDefault: true } : {}),
-    ...(discussion.requirementsPreset ? { requirementsPreset: discussion.requirementsPreset } : {})
+    requirements: discussion.requirements ?? DEFAULT_DISCUSSION_REQUIREMENTS
   })
 }

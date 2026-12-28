@@ -1,8 +1,7 @@
 import { localized, t } from './i18n'
 import { useEffect } from 'react'
 import { create } from 'zustand'
-import { checkDiscussionProfile, MAX_DISCUSSION_MEMBER_NAME, mergePosts, researchRound, reviewRound, type AgentKind, type AgentProfile, type Discussion, type DiscussionAction, type DiscussionAttachmentInput, type DiscussionCreate, type DiscussionFormat, type DiscussionMemberFields, type DiscussionMemberStatus, type DiscussionPost, type DiscussionPreset, type DiscussionPresetFields, type DiscussionRequirementPreset, type DiscussionState, type RpcConnection } from '@antumi/protocol'
-import { managedRequirementPreset } from './discussion-requirements'
+import { checkDiscussionProfile, MAX_DISCUSSION_MEMBER_NAME, mergePosts, researchRound, reviewRound, type AgentKind, type AgentProfile, type Discussion, type DiscussionAction, type DiscussionAttachmentInput, type DiscussionCreate, type DiscussionFormat, type DiscussionMemberFields, type DiscussionMemberStatus, type DiscussionPost, type DiscussionPreset, type DiscussionPresetFields, type DiscussionState, type RpcConnection } from '@antumi/protocol'
 import { perform, useCore } from './core-store'
 import { useOutOfReach } from './host-links'
 import type { FormatChoice } from './discussion-formats'
@@ -115,14 +114,12 @@ export type DiscussionDraftSettings = {
   rounds: number | null
   anonymous: boolean
   requirements: string
-  requirementsPreset: DiscussionRequirementPreset | null
 }
 
 // Copies a saved group chat config into independent draft settings so temporary edits never mutate
 // or overwrite the saved preset.
 export function discussionPresetDraftSettings(
-  preset: Pick<DiscussionPreset, 'members' | 'chair' | 'format' | 'maxRounds' | 'anonymous' | 'requirements'>
-    & Pick<DiscussionPreset, 'requirementsDefault' | 'requirementsPreset'>,
+  preset: Pick<DiscussionPreset, 'members' | 'chair' | 'format' | 'maxRounds' | 'anonymous' | 'requirements'>,
   createKey: () => string = () => crypto.randomUUID()
 ): DiscussionDraftSettings {
   return {
@@ -141,8 +138,7 @@ export function discussionPresetDraftSettings(
     chair: Math.min(Math.max(0, preset.chair), Math.max(0, preset.members.length - 1)),
     rounds: preset.maxRounds,
     anonymous: preset.anonymous,
-    requirements: preset.requirements,
-    requirementsPreset: managedRequirementPreset(preset)
+    requirements: preset.requirements
   }
 }
 

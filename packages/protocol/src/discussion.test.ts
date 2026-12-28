@@ -30,18 +30,6 @@ describe('discussion requirements', () => {
     expect(DiscussionCreate.safeParse({ ...create, requirements: null }).success).toBe(false)
   })
 
-  it('keeps default provenance when supplied and leaves older clients without it', () => {
-    expect(DiscussionCreate.parse(create).requirementsDefault).toBeUndefined()
-    expect(DiscussionCreate.parse(create).requirementsPreset).toBeUndefined()
-    expect(DiscussionCreate.parse({ ...create, requirements: 'Be concise.', requirementsDefault: true }).requirementsDefault).toBe(true)
-    expect(DiscussionCreate.parse({ ...create, requirements: DEFAULT_DISCUSSION_REQUIREMENTS, requirementsDefault: false }).requirementsDefault).toBe(false)
-    expect(DiscussionCreate.parse({ ...create, requirements: '', requirementsDefault: false }).requirements).toBe('')
-    expect(DiscussionCreate.parse({ ...create, requirements: 'Deep text', requirementsDefault: false, requirementsPreset: 'deep' })).toMatchObject({
-      requirementsPreset: 'deep', requirementsDefault: false
-    })
-    expect(DiscussionCreate.safeParse({ ...create, requirementsPreset: 'unknown' }).success).toBe(false)
-  })
-
   it('accepts a model provider for each member without requiring one', () => {
     const parsed = DiscussionCreate.parse({ ...create, members: [
       { agent: 'claude', modelProvider: 'gateway', model: 'large', name: 'Ann' },

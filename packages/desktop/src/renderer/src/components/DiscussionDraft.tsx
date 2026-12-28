@@ -1,8 +1,8 @@
 import { ChatBackdrop } from './ChatBackdrop'
 import { useDiscussionAttachments } from './DiscussionAttachments'
-import { getLanguage, t, tr, useLocale } from '../i18n'
+import { getLanguage, t, tr } from '../i18n'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { MAX_DISCUSSION_MEMBERS, MAX_DISCUSSION_TEXT, MIN_DISCUSSION_MEMBERS, type AgentKind, type Discussion, type DiscussionFormat, type DiscussionPreset, type DiscussionRequirementPreset } from '@antumi/protocol'
+import { MAX_DISCUSSION_MEMBERS, MAX_DISCUSSION_TEXT, MIN_DISCUSSION_MEMBERS, type AgentKind, type Discussion, type DiscussionFormat, type DiscussionPreset } from '@antumi/protocol'
 import { useCore, useDiscussionFormatsSupported, useDiscussionFreeSupported, useDiscussionMemberModesSupported, useDiscussionModelProvidersSupported, useDiscussionPresetsSupported, useDiscussionProfilesSupported, useDiscussionRequirementsSupported, useHostKey } from '../core-store'
 import { type DraftCarry, closeConversationDraft, openDiscussionPresets, selectDiscussion, showError, useWindow } from '../window-store'
 import { rememberConfigurationHost } from '../front-host'
@@ -29,7 +29,7 @@ import { DraftModeSwitch } from './DraftModeSwitch'
 import { availableFormats, chosenFormat, defaultRounds, DISCUSSION_FORMATS, FORMAT_REASON, REASON_OF, recommendFormat, type FormatChoice } from '../discussion-formats'
 import { flowSteps, memberRole } from '../discussion-flow'
 import { useFormatSuggestion } from '../discussion-format-suggestion'
-import { debateStances, discussionRequirementPresetText, managedRequirementPreset } from '../discussion-requirements'
+import { debateStances, defaultRequirements, useRequirementsInLanguage } from '../discussion-requirements'
 import { hostKeys, perHost } from '../hosts'
 import type { HostKey } from '../../../shared/backend-location'
 import { membersThere, moveProjects } from '../host-change'
@@ -65,8 +65,6 @@ function membersFor(installed: readonly AgentKind[], carry: DraftCarry | null): 
 }
 
 function settingsFrom(from: Discussion): DiscussionDraftSettings {
-  // A discussion from an older core that omitted requirements altogether never had authored text.
-  const legacyDefault = from.requirements === undefined && from.requirementsDefault === undefined && from.requirementsPreset === undefined
   return {
     choice: from.format,
     members: from.members.map((member) => ({
@@ -80,8 +78,7 @@ function settingsFrom(from: Discussion): DiscussionDraftSettings {
     chair: Math.max(0, from.members.findIndex((member) => member.id === from.chairId)),
     rounds: from.maxRounds,
     anonymous: from.anonymous,
-    requirements: from.requirements ?? '',
-    requirementsPreset: managedRequirementPreset(from) ?? (legacyDefault ? 'concise' : null)
+    requirements: from.requirements ?? defaultRequirements()
   }
 }
 
@@ -95,7 +92,6 @@ export type DiscussionDraftPresetState = {
   roundsPicked: number | null
   anonymous: boolean
   requirements: string
-  requirementsPreset: DiscussionRequirementPreset | null
 }
 
 // Switching or clearing a saved config in an open draft updates only the preset-owned lineup and
@@ -123,8 +119,7 @@ export function applyPresetChoiceToDraft(
       chair: next.chair,
       roundsPicked: next.rounds,
       anonymous: next.anonymous,
-      requirements: next.requirements,
-      requirementsPreset: next.requirementsPreset
+      requirements: next.requirements
     }
   }
 }
@@ -133,7 +128,6 @@ export function applyPresetChoiceToDraft(
 // projects sit above it, and the members and options are in the middle. One begun from another
 // group starts with its members, projects and options, for a topic of its own.
 export function DiscussionDraft({ from, preset = null }: { from: Discussion | null; preset?: DiscussionPreset | null }) {
-  useLocale((s) => s.language)
   const host = useHostKey()
   const installed = useInstalledAgents()
   const sendKey = useShortcutLabel('send-message')
@@ -153,7 +147,7 @@ export function DiscussionDraft({ from, preset = null }: { from: Discussion | nu
   // Going on from what a group chat produced, the format asked for comes along.
   const [settings] = useState<DiscussionDraftSettings>(() => {
     const base = carry?.movedGroup ? carry.movedGroup.settings : from ? settingsFrom(from) : preset ? discussionPresetDraftSettings(preset) : keptOf(host).settings ?? {
-      choice: 'auto', members: membersFor(installed, providersSupported ? carry : carry && { ...carry, modelProvider: null }), chair: 0, rounds: null, anonymous: false, requirements: '', requirementsPreset: 'concise' as const
+      choice: 'auto', members: membersFor(installed, providersSupported ? carry : carry && { ...carry, modelProvider: null }), chair: 0, rounds: null, anonymous: false, requirements: defaultRequirements()
     }
     return carry?.format ? { ...base, choice: carry.format, rounds: null } : base
   })
@@ -167,10 +161,8 @@ export function DiscussionDraft({ from, preset = null }: { from: Discussion | nu
   const [chair, setChair] = useState(settings.chair)
   const [roundsPicked, setRoundsPicked] = useState(settings.rounds)
   const [anonymous, setAnonymous] = useState(settings.anonymous)
-  const [requirements, setRequirements] = useState(settings.requirements)
-  const [requirementsPreset, setRequirementsPreset] = useState(settings.requirementsPreset)
-  const shownRequirements = requirementsPreset ? discussionRequirementPresetText(requirementsPreset) : requirements
-  const changeRequirements = (value: string) => { setRequirements(value); setRequirementsPreset(null) }
+  const [writtenRequirements, setRequirements] = useState(settings.requirements)
+  const requirements = useRequirementsInLanguage(writtenRequirements)
   // The member whose editor is open, and whether the requirements are.
   const [editing, setEditing] = useState<string | null>(null)
   const [requirementsOpen, setRequirementsOpen] = useState(false)
@@ -189,7 +181,7 @@ export function DiscussionDraft({ from, preset = null }: { from: Discussion | nu
   useEffect(() => { shown.current = true; return () => { shown.current = false } }, [])
   useEffect(() => selectAgain(topicInput.current, moved?.selection), [moved])
   const voice = useVoiceInput({ textarea: topicInput, setText: setTopic, disabled: busy, resetKey: from?.id ?? 'new-discussion' })
-  useEffect(() => { if (!from && !appliedPreset) keptOf(host).settings = { choice, members, chair, rounds: roundsPicked, anonymous, requirements: shownRequirements, requirementsPreset } }, [from, appliedPreset, choice, members, chair, roundsPicked, anonymous, shownRequirements, requirementsPreset, host])
+  useEffect(() => { if (!from && !appliedPreset) keptOf(host).settings = { choice, members, chair, rounds: roundsPicked, anonymous, requirements } }, [from, appliedPreset, choice, members, chair, roundsPicked, anonymous, requirements, host])
   const formatsSupported = useDiscussionFormatsSupported()
   const freeSupported = useDiscussionFreeSupported()
   const available = availableFormats({ formats: formatsSupported, free: freeSupported })
@@ -213,7 +205,7 @@ export function DiscussionDraft({ from, preset = null }: { from: Discussion | nu
   const sortedPresets = [...savedPresets].sort((a, b) => b.updatedAt - a.updatedAt)
   const selectPreset = (value: string) => {
     const { next, nextShownFormat } = applyPresetChoiceToDraft(
-      { topic, projectPaths, appliedPreset, choice, members, chair, roundsPicked, anonymous, requirements: shownRequirements, requirementsPreset },
+      { topic, projectPaths, appliedPreset, choice, members, chair, roundsPicked, anonymous, requirements },
       value,
       sortedPresets,
       recommended.format,
@@ -227,7 +219,6 @@ export function DiscussionDraft({ from, preset = null }: { from: Discussion | nu
     setRoundsPicked(next.roundsPicked)
     setAnonymous(next.anonymous)
     setRequirements(next.requirements)
-    setRequirementsPreset(next.requirementsPreset)
   }
   // The first few by when they changed, and the one applied though older.
   const presetChips = sortedPresets.slice(0, PRESET_CHIPS)
@@ -235,8 +226,7 @@ export function DiscussionDraft({ from, preset = null }: { from: Discussion | nu
   const morePresets = sortedPresets.filter((item) => !presetChips.some((chip) => chip.id === item.id))
   const rounds = roundsPicked ?? defaultRounds(format)
   // A debate also sets who argues which side and who judges; the stances stay the user's to change.
-  const pickPreset = (preset: DiscussionRequirementPreset) => {
-    setRequirementsPreset(preset)
+  const pickPreset = (preset: string) => {
     if (preset !== 'debate') return
     const stances = debateStances(members.length)
     setMembers(members.map((member, index) => ({ ...member, role: stances.roles[index] ?? '' })))
@@ -289,7 +279,7 @@ export function DiscussionDraft({ from, preset = null }: { from: Discussion | nu
       const [projects, there, attached] = await Promise.all([moveProjects(host, next, projectPaths), membersThere(host, next, members), attachments.moveTo(host, next)])
       if (!shown.current) return
       if (!attached) return showError(t('HostChoice.imagesNotMoved', { host: hostName(next) }))
-      const settings = { choice, members: there.members, chair, rounds: roundsPicked, anonymous, requirements: shownRequirements, requirementsPreset }
+      const settings = { choice, members: there.members, chair, rounds: roundsPicked, anonymous, requirements }
       keptOf(next).settings = settings
       useWindow.setState({
         conversationDraftHost: next, conversationDraftProjects: null, discussionDraftFrom: null, discussionDraftPreset: null,
@@ -315,11 +305,7 @@ export function DiscussionDraft({ from, preset = null }: { from: Discussion | nu
     const created = await createDiscussion(host, {
       topic: trimmedTopic,
       ...attachments.value,
-      ...(requirementsSupported ? {
-        requirements: shownRequirements.trim(),
-        requirementsDefault: requirementsPreset === 'concise',
-        ...(requirementsPreset ? { requirementsPreset } : {})
-      } : {}),
+      ...(requirementsSupported ? { requirements: requirements.trim() } : {}),
       projectPaths,
       members: joining.map((member, index) => ({
         ...(profilesSupported && member.profileId ? { profileId: member.profileId } : {}),
@@ -493,14 +479,14 @@ export function DiscussionDraft({ from, preset = null }: { from: Discussion | nu
                   <span className="menu-anchor">
                     <button type="button" className="chat-picker" aria-haspopup="dialog" aria-expanded={requirementsOpen} disabled={busy} onClick={() => setRequirementsOpen(!requirementsOpen)}>
                       <SlidersIcon />
-                      <span className="chat-picker-value">{requirementsPreset
+                      <span className="chat-picker-value">{requirements.trim() === defaultRequirements()
                         ? t('DiscussionDraft.requirementsLabel')
-                        : t('DiscussionDraft.requirementsPill', { state: shownRequirements.trim() ? t('DiscussionDraft.requirementsCustom') : t('DiscussionDraft.requirementsNone') })}</span>
+                        : t('DiscussionDraft.requirementsPill', { state: requirements.trim() ? t('DiscussionDraft.requirementsCustom') : t('DiscussionDraft.requirementsNone') })}</span>
                     </button>
                     {requirementsOpen && (
                       <Popover label={t('DiscussionRequirements.discussionRequirementsOptional')} align="end" side="above" onClose={closeRequirements}>
                         <div className="discussion-draft-requirements-panel">
-                          <DiscussionRequirements value={shownRequirements} preset={requirementsPreset} onChange={changeRequirements} disabled={busy} roundtable={format === 'roundtable'} onPreset={pickPreset} />
+                          <DiscussionRequirements value={requirements} onChange={setRequirements} disabled={busy} roundtable={format === 'roundtable'} onPreset={pickPreset} />
                         </div>
                       </Popover>
                     )}

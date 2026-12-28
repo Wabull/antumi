@@ -6,10 +6,8 @@ import {
   MIN_DISCUSSION_MEMBERS,
   type AgentKind,
   type DiscussionFormat,
-  type DiscussionPreset,
-  type DiscussionRequirementPreset
+  type DiscussionPreset
 } from '@antumi/protocol'
-import { discussionRequirementPresetText, managedRequirementPreset } from '../discussion-requirements'
 import { discussionModeBlocked } from '../discussion-member-mode'
 import { discussionPresetCopySeed } from '../configuration-copy'
 import { askConfirm } from '../confirm-dialog'
@@ -25,7 +23,7 @@ import {
 import { dismissError, openDiscussionDraftPreset, useWindow } from '../window-store'
 import { timeAgo } from '../conversation-state'
 import { availableFormats, defaultRounds, DISCUSSION_FORMATS } from '../discussion-formats'
-import { debateStances } from '../discussion-requirements'
+import { debateStances, defaultRequirements, useRequirementsInLanguage } from '../discussion-requirements'
 import {
   defaultMemberName,
   deleteDiscussionPreset,
@@ -34,7 +32,7 @@ import {
   saveDiscussionPreset,
   type DiscussionMemberDraft
 } from '../discussions'
-import { t, tr, useLocale } from '../i18n'
+import { t, tr } from '../i18n'
 import { useInstalledAgents } from '../installed-agents'
 import { reasonText } from '../labels'
 import { matchesListSearch, searchNeedle } from '../list-search'
@@ -114,7 +112,6 @@ export function PresetEditor({
   onCancel: () => void
   onSaved: (saved: DiscussionPreset) => void
 }) {
-  useLocale((s) => s.language)
   const host = useHostKey()
   const away = useHostAway() !== null
   useKeepsInView()
@@ -136,9 +133,7 @@ export function PresetEditor({
           format: baseline.format ?? 'roundtable',
           maxRounds: baseline.maxRounds ?? defaultRounds(baseline.format ?? 'roundtable'),
           anonymous: baseline.anonymous ?? false,
-          requirements: baseline.requirements ?? '',
-          ...(baseline.requirementsDefault !== undefined ? { requirementsDefault: baseline.requirementsDefault } : {}),
-          ...(baseline.requirementsPreset !== undefined ? { requirementsPreset: baseline.requirementsPreset } : {})
+          requirements: baseline.requirements ?? defaultRequirements()
         },
         () => crypto.randomUUID()
       )
@@ -158,15 +153,8 @@ export function PresetEditor({
   const [format, setFormat] = useState<DiscussionFormat>(baseline?.format ?? 'roundtable')
   const [maxRounds, setMaxRounds] = useState(baseline?.maxRounds ?? defaultRounds(baseline?.format ?? 'roundtable'))
   const [anonymous, setAnonymous] = useState(baseline?.anonymous ?? false)
-  const [requirements, setRequirements] = useState(baseline?.requirements ?? '')
-  // New configs and configs saved while still on a built-in preset follow the interface language.
-  // Old presets with stored text have no provenance and keep it as authored.
-  const legacyDefault = baseline !== null && baseline.requirements === undefined
-    && baseline.requirementsDefault === undefined && baseline.requirementsPreset === undefined
-  const [requirementsPreset, setRequirementsPreset] = useState<DiscussionRequirementPreset | null>(() => baseline
-    ? managedRequirementPreset(baseline) ?? (legacyDefault ? 'concise' : null)
-    : 'concise')
-  const shownRequirements = requirementsPreset ? discussionRequirementPresetText(requirementsPreset) : requirements
+  const [writtenRequirements, setRequirements] = useState(baseline?.requirements ?? defaultRequirements())
+  const requirements = useRequirementsInLanguage(writtenRequirements)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [serverError, setServerError] = useState(false)
@@ -238,8 +226,7 @@ export function PresetEditor({
     setError(null)
   }
 
-  const pickRequirementPreset = (pickedId: DiscussionRequirementPreset) => {
-    setRequirementsPreset(pickedId)
+  const pickRequirementPreset = (pickedId: string) => {
     if (pickedId !== 'debate') return
     const stances = debateStances(members.length)
     setMembers(members.map((member, index) => ({ ...member, role: stances.roles[index] ?? '' })))
@@ -278,9 +265,7 @@ export function PresetEditor({
       format,
       maxRounds,
       anonymous,
-      requirements: shownRequirements.trim(),
-      requirementsDefault: requirementsPreset === 'concise',
-      ...(requirementsPreset ? { requirementsPreset } : {})
+      requirements: requirements.trim()
     })
     if (!parsed.success) {
       const issue = parsed.error.issues[0]
@@ -428,9 +413,8 @@ export function PresetEditor({
         </div>
         {requirementsSupported && (
           <DiscussionRequirements
-            value={shownRequirements}
-            preset={requirementsPreset}
-            onChange={(value) => { setRequirements(value); setRequirementsPreset(null) }}
+            value={requirements}
+            onChange={setRequirements}
             disabled={busy}
             roundtable={format === 'roundtable'}
             onPreset={pickRequirementPreset}

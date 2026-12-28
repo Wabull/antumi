@@ -192,8 +192,7 @@ describe('DiscussionDraft preset selection and prefill', () => {
       chair: 1,
       roundsPicked: 4,
       anonymous: true,
-      requirements: preset.requirements,
-      requirementsPreset: null
+      requirements: preset.requirements
     }
 
     const switched = applyPresetChoiceToDraft(
@@ -212,7 +211,6 @@ describe('DiscussionDraft preset selection and prefill', () => {
     expect(switched.next.chair).toBe(0)
     expect(switched.next.anonymous).toBe(false)
     expect(switched.next.requirements).toBe('Summarize evidence.')
-    expect(switched.next.requirementsPreset).toBeNull()
 
     const cleared = applyPresetChoiceToDraft(
       switched.next,

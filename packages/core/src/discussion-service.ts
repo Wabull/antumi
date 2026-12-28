@@ -60,7 +60,7 @@ const LAST_POST_CHARS = 120
 const LAST_POST_READ = 2000
 const PLAN_DENIAL = '这是只读讨论，不执行计划。请不要提交计划，直接把你的看法作为文字回答写出来。'
 
-const DISCUSSION_SELECT = `SELECT id, title, topic, format, requirements, requirements_default AS requirementsDefault, requirements_preset AS requirementsPreset, project_paths AS projectPaths, chair_id AS chairId, max_rounds AS maxRounds,
+const DISCUSSION_SELECT = `SELECT id, title, topic, format, requirements, project_paths AS projectPaths, chair_id AS chairId, max_rounds AS maxRounds,
   anonymous, state, step, round, last_round AS lastRound, topic_start AS topicStart, pinned_at AS pinnedAt, archived_at AS archivedAt, created_at AS createdAt, updated_at AS updatedAt
   FROM discussions`
 const MEMBER_SELECT = `SELECT id, discussion_id AS discussionId, conversation_id AS conversationId, agent, model_provider AS modelProvider, model, effort,
@@ -218,9 +218,9 @@ export class DiscussionService {
     const free = parsed.format === 'free'
     const lastRound = parsed.format === 'review' ? reviewLastRound(parsed.maxRounds) : free ? 0 : parsed.maxRounds
     this.transaction(() => {
-      this.db.prepare(`INSERT INTO discussions (id, title, topic, format, requirements, requirements_default, requirements_preset, project_paths, chair_id, max_rounds, anonymous, state, step, round, last_round, pinned_at, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'running', NULL, 0, ?, ?, ?, ?)`)
-      .run(id, title, parsed.topic, parsed.format, parsed.requirements, parsed.requirementsDefault === undefined ? null : Number(parsed.requirementsDefault), parsed.requirementsPreset ?? null, JSON.stringify(parsed.projectPaths), chairId, parsed.maxRounds, Number(parsed.anonymous), lastRound, free ? at : null, at, at)
+      this.db.prepare(`INSERT INTO discussions (id, title, topic, format, requirements, project_paths, chair_id, max_rounds, anonymous, state, step, round, last_round, pinned_at, created_at, updated_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'running', NULL, 0, ?, ?, ?, ?)`)
+      .run(id, title, parsed.topic, parsed.format, parsed.requirements, JSON.stringify(parsed.projectPaths), chairId, parsed.maxRounds, Number(parsed.anonymous), lastRound, free ? at : null, at, at)
       const insert = this.db.prepare(`INSERT INTO discussion_members (id, discussion_id, position, conversation_id, agent, model_provider, model, effort, permission_mode, profile_id, name, role)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
       members.forEach((member, position) => insert.run(member.id, id, position, member.conversationId, member.agent, member.modelProvider ?? null, member.model ?? null, member.effort ?? null, member.permissionMode, member.profileId ?? null, member.name, member.role))
@@ -1162,7 +1162,6 @@ export class DiscussionService {
   }
 
   private describe(row: Record<string, unknown>): Discussion {
-    const { requirementsPreset: storedRequirementsPreset, ...fields } = row
     const id = String(row.id)
     const rows = this.db.prepare(`${MEMBER_SELECT} WHERE discussion_id = ? ORDER BY position`).all(id)
     const member = ({ removedAt: _removedAt, ...fields }: Record<string, unknown>) => ({ ...fields, status: this.statusOf(String(fields.id), this.conversation(String(fields.conversationId))) })
@@ -1175,13 +1174,8 @@ export class DiscussionService {
     const last = this.db.prepare(`SELECT member_id AS memberId, substr(text, 1, ${LAST_POST_READ}) AS text, created_at AS createdAt FROM discussion_posts
       WHERE discussion_id = ? AND state = 'done' AND skipped = 0 AND initial = 0 AND kind <> 'notice' AND text <> '' ORDER BY sequence DESC LIMIT 1`).get(id)
     const waiting = this.db.prepare(`SELECT MIN(updated_at) AS since FROM discussion_posts WHERE discussion_id = ? AND state = 'pending'`).get(id)
-    const legacyRequirementDefault = row.requirements === null || row.requirements === undefined
-    const requirementsDefault = row.requirementsDefault === null || row.requirementsDefault === undefined
-      ? legacyRequirementDefault
-      : Boolean(row.requirementsDefault)
-    return Discussion.parse({ ...fields, ...(openingAttachments ? { openingAttachments } : {}),
-      lastPost: last ? { ...last, text: postLine(String(last.text)) } : null, workingSince: waiting?.since ?? null, requirements: row.requirements ?? DEFAULT_DISCUSSION_REQUIREMENTS, requirementsDefault,
-      ...(storedRequirementsPreset ? { requirementsPreset: storedRequirementsPreset } : {}),
+    return Discussion.parse({ ...row, ...(openingAttachments ? { openingAttachments } : {}),
+      lastPost: last ? { ...last, text: postLine(String(last.text)) } : null, workingSince: waiting?.since ?? null, requirements: row.requirements ?? DEFAULT_DISCUSSION_REQUIREMENTS,
       projectPaths: JSON.parse(String(row.projectPaths)), anonymous: Boolean(row.anonymous), members, formerMembers })
   }
 

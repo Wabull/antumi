@@ -166,7 +166,6 @@ describe('DiscussionPresetStore & DiscussionPresetService', () => {
     expect('formerMembers' in saved).toBe(false)
     expect('openingAttachments' in saved).toBe(false)
 
-    expect(saved.requirementsDefault).toBe(true)
     const updated = presets.save({ ...saved, description: '更新评审说明' }, saved.id)
     expect(updated.updatedAt).toBeGreaterThan(saved.updatedAt)
     expect(updated).toEqual({ ...saved, description: '更新评审说明', updatedAt: updated.updatedAt })
@@ -402,52 +401,6 @@ describe('DiscussionPresetStore & DiscussionPresetService', () => {
     expect(await client.call('discussionPresets.list', {})).toEqual([])
     client.close()
     await client.closed
-  })
-
-  it('persists preset requirements provenance and treats only legacy presets without text as default', () => {
-    const members = [{ agent: 'claude' as const, name: 'One', role: '' }, { agent: 'codex' as const, name: 'Two', role: '' }]
-    const managed = presets.save({ name: 'Managed Default', members, chair: 0, requirements: DEFAULT_DISCUSSION_REQUIREMENTS, requirementsDefault: true })
-    const managedDeep = presets.save({ name: 'Managed Deep', members, chair: 0, requirements: 'Deep text.', requirementsDefault: false, requirementsPreset: 'deep' })
-    const authored = presets.save({ name: 'Authored Same', members, chair: 0, requirements: DEFAULT_DISCUSSION_REQUIREMENTS, requirementsDefault: false })
-    const cleared = presets.save({ name: 'Cleared Rules', members, chair: 0, requirements: '', requirementsDefault: false })
-    expect(presets.list().find((item) => item.id === managed.id)).toMatchObject({ requirements: DEFAULT_DISCUSSION_REQUIREMENTS, requirementsDefault: true })
-    expect(presets.list().find((item) => item.id === managed.id)?.requirementsPreset).toBeUndefined()
-    expect(presets.list().find((item) => item.id === managedDeep.id)).toMatchObject({ requirements: 'Deep text.', requirementsDefault: false, requirementsPreset: 'deep' })
-    expect(presets.list().find((item) => item.id === authored.id)).toMatchObject({ requirements: DEFAULT_DISCUSSION_REQUIREMENTS, requirementsDefault: false })
-    expect(presets.list().find((item) => item.id === cleared.id)).toMatchObject({ requirements: '', requirementsDefault: false })
-
-    // An older client's save has no provenance; it must not inherit managed flags with new text.
-    const editedByOldClient = presets.save({
-      name: managed.name, members, chair: 0, requirements: 'Authored by an older client'
-    }, managed.id)
-    expect(editedByOldClient.requirements).toBe('Authored by an older client')
-    expect(editedByOldClient.requirementsDefault).toBeUndefined()
-    expect(editedByOldClient.requirementsPreset).toBeUndefined()
-    expect(presets.list().find((item) => item.id === managed.id)?.requirementsDefault).toBeUndefined()
-    const deepByOldClient = presets.save({
-      name: managedDeep.name, members, chair: 0, requirements: 'Old client deep'
-    }, managedDeep.id)
-    expect(deepByOldClient.requirementsDefault).toBeUndefined()
-    expect(deepByOldClient.requirementsPreset).toBeUndefined()
-
-    const db = new DatabaseSync(dbFile)
-    const insert = db.prepare('INSERT INTO discussion_presets (id, data) VALUES (?, ?)')
-    const legacyMissingId = randomUUID()
-    const legacyTextId = randomUUID()
-    const base = { name: 'Legacy Missing', description: '', members, chair: 0, format: 'roundtable', maxRounds: 3, anonymous: false, createdAt: 100, updatedAt: 100 }
-    try {
-      insert.run(legacyMissingId, JSON.stringify({ ...base, id: legacyMissingId }))
-      insert.run(legacyTextId, JSON.stringify({ ...base, id: legacyTextId, name: 'Legacy Stored Text', requirements: DEFAULT_DISCUSSION_REQUIREMENTS }))
-    } finally { db.close() }
-    expect(presets.list().find((item) => item.id === legacyMissingId)).toMatchObject({
-      requirements: DEFAULT_DISCUSSION_REQUIREMENTS,
-      requirementsDefault: true
-    })
-    expect(presets.list().find((item) => item.id === legacyMissingId)?.requirementsPreset).toBeUndefined()
-    const legacyText = presets.list().find((item) => item.id === legacyTextId)
-    expect(legacyText?.requirements).toBe(DEFAULT_DISCUSSION_REQUIREMENTS)
-    expect(legacyText?.requirementsDefault).toBeUndefined()
-    expect(legacyText?.requirementsPreset).toBeUndefined()
   })
 
   it('saves, edits, and reapplies a historical group chat containing Reviewer and reviewer without altering chair or anonymous settings', async () => {

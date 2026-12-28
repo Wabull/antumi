@@ -58,28 +58,6 @@ describe('config transfer protocol', () => {
     expect(parsed.chatCommands[0]?.fields).toMatchObject({ prompt: 'Do it', description: '' })
   })
 
-  it('marks legacy presets that omitted requirements as managed, keeping explicit empty and old text distinct', () => {
-    const members = [{ agent: 'claude', name: 'A' }, { agent: 'codex', name: 'B' }]
-    const fields = (name: string, extra: Record<string, unknown> = {}) => ({ name, members, chair: 0, ...extra })
-    const parsed = ConfigTransferBundle.parse({
-      ...empty,
-      discussionPresets: [
-        { sourceId: randomUUID(), fields: fields('Legacy omitted') },
-        { sourceId: randomUUID(), fields: fields('Explicit empty', { requirements: '' }) },
-        { sourceId: randomUUID(), fields: fields('Old stored text', { requirements: '- old text' }) }
-      ]
-    })
-    const [omitted, emptyText, oldText] = parsed.discussionPresets.map((preset) => preset.fields)
-    expect(omitted).toMatchObject({ requirements: expect.any(String), requirementsDefault: true })
-    expect(omitted?.requirementsPreset).toBeUndefined()
-    expect(emptyText).toMatchObject({ requirements: '' })
-    expect(emptyText?.requirementsDefault).toBeUndefined()
-    expect(emptyText?.requirementsPreset).toBeUndefined()
-    expect(oldText).toMatchObject({ requirements: '- old text' })
-    expect(oldText?.requirementsDefault).toBeUndefined()
-    expect(oldText?.requirementsPreset).toBeUndefined()
-  })
-
   it('keeps the phone away from the transfer methods', () => {
     for (const method of ['config.export', 'config.previewImport', 'config.import']) expect(Object.keys(MOBILE_METHODS)).not.toContain(method)
   })

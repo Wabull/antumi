@@ -6,7 +6,6 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   AgentProfileFields,
   ConfigTransferBundle,
-  DEFAULT_DISCUSSION_REQUIREMENTS,
   DiscussionPreset,
   DiscussionPresetFields,
   PLUGIN_TOOLS_TRANSPORT,
@@ -151,41 +150,6 @@ afterEach(() => {
 })
 
 describe('portable config transfer', () => {
-  it('imports legacy presets that omitted requirements as managed, keeping empty and old text distinct', async () => {
-    const target = harness()
-    const members = [
-      { agent: 'claude' as const, name: 'A', role: '' },
-      { agent: 'codex' as const, name: 'B', role: '' }
-    ]
-    const fields = (name: string, extra: Record<string, unknown> = {}) => ({ name, members, chair: 0, ...extra })
-    const bundle = {
-      schemaVersion: 1, kind: 'antumi-config', createdAt: 1,
-      discussionPresets: [
-        { sourceId: randomUUID(), fields: fields('Legacy omitted') },
-        { sourceId: randomUUID(), fields: fields('Explicit empty', { requirements: '' }) },
-        { sourceId: randomUUID(), fields: fields('Old text', { requirements: DEFAULT_DISCUSSION_REQUIREMENTS }) },
-        { sourceId: randomUUID(), fields: fields('Managed deep', { requirements: 'Deep text', requirementsDefault: false, requirementsPreset: 'deep' }) }
-      ]
-    }
-    const preview = target.service.preview(JSON.stringify(bundle))
-    const result = await target.service.import({ token: preview.token })
-    expect(result.failed).toEqual([])
-    const imported = (name: string) => target.presets.find((preset) => preset.name === name)
-    expect(imported('Legacy omitted')).toMatchObject({
-      requirements: DEFAULT_DISCUSSION_REQUIREMENTS, requirementsDefault: true
-    })
-    expect(imported('Legacy omitted')?.requirementsPreset).toBeUndefined()
-    expect(imported('Explicit empty')).toMatchObject({ requirements: '' })
-    expect(imported('Explicit empty')?.requirementsDefault).toBeUndefined()
-    expect(imported('Explicit empty')?.requirementsPreset).toBeUndefined()
-    expect(imported('Old text')).toMatchObject({ requirements: DEFAULT_DISCUSSION_REQUIREMENTS })
-    expect(imported('Old text')?.requirementsDefault).toBeUndefined()
-    expect(imported('Old text')?.requirementsPreset).toBeUndefined()
-    expect(imported('Managed deep')).toMatchObject({
-      requirements: 'Deep text', requirementsDefault: false, requirementsPreset: 'deep'
-    })
-  })
-
   it('exports the user text and settings, and never a credential value', async () => {
     const source = harness()
     const { content } = await seedSource(source)
