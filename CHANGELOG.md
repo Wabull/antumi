@@ -6,7 +6,13 @@
 
 ### 新功能
 
+- 侧栏右键项目可以置顶、打开文件夹、全部标为已读、改项目配置，还能给项目设附加文件夹，点 ＋ 新建会话时一起带上。（感谢 @QH4Ze 贡献）
+- 桌面端和网页版的聊天代码块多了「换行」按钮，窄窗口里也能读完长行。（感谢 @Wabull 贡献）
 - Choose Chat only in desktop Appearance to show presets and local images behind chat messages.（感谢 @Wabull 贡献）
+
+### 改进
+
+- 手机 App（Android、iOS）的代码块默认自动换行，每个代码块都可以单独切换换行、一键复制原文。（感谢 @Wabull 贡献）
 
 ### 修复
 

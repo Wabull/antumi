@@ -3899,6 +3899,7 @@ export interface MessageValues {
   "ChatMarkdown.imageIsNoLongerAvailable": { value1: unknown }
   "ChatMarkdown.viewImage": { value1: unknown }
   "ChatMarkdown.image": { value1: unknown }
+  "ChatMarkdown.wrapCode": NoValues
   "ChatMentionMenu.categories": NoValues
   "ChatMentionMenu.files": NoValues
   "ChatMentionMenu.projects": NoValues
@@ -4231,7 +4232,12 @@ export interface MessageValues {
   "ConversationList.teamWorking": NoValues
   "ConversationList.teamQueued": NoValues
   "ConversationList.teamIdle": NoValues
-  "ConversationList.renameProject": NoValues
+  "ConversationList.pinProject": NoValues
+  "ConversationList.unpinProject": NoValues
+  "ConversationList.pinnedProject": NoValues
+  "ConversationList.editProject": NoValues
+  "ConversationList.openInFileManager": { FILE_MANAGER: unknown }
+  "ConversationList.markAllRead": NoValues
   "ConversationList.projectName": NoValues
   "ConversationList.moveToProject": NoValues
   "ConversationList.moveToProjectConfirm": { value1: unknown; value2: unknown }
@@ -5338,6 +5344,11 @@ export interface MessageValues {
   "ProjectConfigDialog.checkRunBeforeSubmittingATaskForReview": { value1: unknown }
   "ProjectConfigDialog.onFailureKeepRunningAndSendOutputTo": NoValues
   "ProjectConfigDialog.commandsRunInYourLoginShellAtThe": NoValues
+  "ProjectEditDialog.title": NoValues
+  "ProjectEditDialog.sourceFolders": NoValues
+  "ProjectEditDialog.addFolder": NoValues
+  "ProjectEditDialog.mainFolder": NoValues
+  "ProjectEditDialog.addedFoldersHint": NoValues
   "ProjectPicker.noProject": NoValues
   "ProjectPicker.absoluteProjectPathEGIdeaprojectsApp": NoValues
   "ProjectPicker.projectPath": NoValues
