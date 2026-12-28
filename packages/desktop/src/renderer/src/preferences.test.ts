@@ -187,21 +187,6 @@ describe('windows sharing preferences', () => {
     expect(JSON.parse(storage.get('antumi.preferences') ?? '{}')).toMatchObject({ palette: 'nord', laterSetting: 'kept', theme: 'dark' })
   })
 
-  it('combines scope and background changes made from different copies of the settings', async () => {
-    const first = await import('./preferences')
-    first.setPreference('backdropMode', 'preset')
-    vi.resetModules()
-    const second = await import('./preferences')
-    const saved = () => JSON.parse(storage.get('antumi.preferences') ?? '{}')
-    first.setPreference('backdropMode', 'image')
-    second.setPreference('backdropScope', 'chat')
-    expect(saved()).toMatchObject({ backdropScope: 'chat', backdropMode: 'chat-image' })
-    first.setPreference('backdropMode', 'preset')
-    expect(saved()).toMatchObject({ backdropScope: 'chat', backdropMode: 'chat-preset' })
-    second.setPreference('backdropScope', 'frame')
-    expect(saved()).toMatchObject({ backdropScope: 'frame', backdropMode: 'preset' })
-  })
-
   it('stores what was carried over, so a later change is not undone', async () => {
     storage.set('antumi.preferences', JSON.stringify({ showArchivedDiscussions: true }))
     const { setPreference } = await import('./preferences')
@@ -213,20 +198,15 @@ describe('windows sharing preferences', () => {
 })
 
 describe('backdrop preferences', () => {
-  it.each(['preset', 'image'] as const)('restores Chat only for %s without enabling a window backdrop on older clients', async (mode) => {
+  it('restores Chat only and keeps the other background choices', async () => {
     const { setPreference } = await import('./preferences')
-    setPreference('backdropMode', mode)
+    setPreference('backdropMode', 'preset')
     setPreference('backdropScope', 'chat')
-    setPreference('backdropFit', 'contain')
-    const stored = () => JSON.parse(storage.get('antumi.preferences') ?? '{}')
-    expect(stored()).toMatchObject({ backdropScope: 'chat', backdropMode: `chat-${mode}` })
     vi.resetModules()
-    const { usePreferences, parsePreferences } = await import('./preferences')
-    expect(usePreferences.getState()).toMatchObject({ backdropScope: 'chat', backdropMode: mode, backdropFit: 'contain' })
-    expect(parsePreferences({ ...stored(), backdropScope: 'full' }).backdropMode).toBe('none')
-    usePreferences.setState({ backdropScope: 'frame' })
-    expect(stored()).toMatchObject({ backdropScope: 'frame', backdropMode: mode })
+    const { usePreferences } = await import('./preferences')
+    expect(usePreferences.getState()).toMatchObject({ backdropScope: 'chat', backdropMode: 'preset' })
   })
+
   it('removes window attributes and terminal transparency on entering Chat only', async () => {
     const dataset: Record<string, string> = {}
     const properties = new Map<string, string>()

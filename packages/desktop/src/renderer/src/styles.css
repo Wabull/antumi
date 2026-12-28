@@ -13652,8 +13652,6 @@ summary.plugin-run:focus-visible { outline: 2px solid var(--focus); outline-offs
   transform: translateZ(0);
   opacity: 0.38;
 }
-/* An arbitrary image can be entirely black or white behind the text. */
-.chat-backdrop[data-chat-backdrop='custom'] { opacity: 0.13; }
 /* Keep secondary text legible over the image, leaving the solid notices in their own palette. */
 .chat-list-frame, .appearance-preview-chat {
   --chat-original-muted: var(--text-muted);
@@ -13676,6 +13674,7 @@ summary.plugin-run:focus-visible { outline: 2px solid var(--focus); outline-offs
   inset: 0;
   z-index: -1;
   pointer-events: none;
+  border-radius: inherit;
   background: var(--chat-canvas, var(--surface));
   transform: translateZ(0);
 }
