@@ -103,7 +103,7 @@ function CodeBlock({ code, theme }: { code: Tokens.Code; theme: Theme }) {
   return (
     <View style={[styles.codeBlock, { backgroundColor: theme.codeBg }]}>
       <View style={styles.codeHeader}>
-        {code.lang ? <Text style={[styles.codeLang, { color: theme.textMuted }]}>{code.lang}</Text> : null}
+        {code.lang ? <Text numberOfLines={1} style={[styles.codeLang, { color: theme.textMuted }]}>{code.lang}</Text> : null}
         <View style={styles.codeActions}>
           <Pressable accessibilityRole="checkbox" accessibilityLabel={t('codeWrapLines')} accessibilityState={{ checked: wrap }}
             onPress={() => setWrap((value) => !value)}
@@ -121,7 +121,7 @@ function CodeBlock({ code, theme }: { code: Tokens.Code; theme: Theme }) {
         </View>
       </View>
       {status === 'failed' ? <Text accessibilityLiveRegion="polite" style={[type.caption, { color: theme.textMuted }]}>{t('codeCopyFailed')}</Text> : null}
-      {wrap ? content : <ScrollView horizontal>{content}</ScrollView>}
+      {wrap ? content : <ScrollView horizontal contentContainerStyle={styles.scrolledCode}>{content}</ScrollView>}
     </View>
   )
 }
@@ -212,11 +212,14 @@ const styles = StyleSheet.create({
   heading: { fontWeight: '700', marginTop: space.xs },
   codeBlock: { maxWidth: '100%', borderRadius: radius.md, paddingHorizontal: space.md, paddingBottom: space.md, gap: space.xs },
   codeHeader: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'flex-end' },
-  codeLang: { ...type.badge, maxWidth: '100%', marginRight: 'auto', paddingVertical: space.sm, textTransform: 'uppercase' },
+  // A long name is cut short to keep the buttons beside it; large text still moves them below.
+  codeLang: { ...type.badge, flexGrow: 1, flexShrink: 1, flexBasis: 48, paddingVertical: space.sm, textTransform: 'uppercase' },
   codeActions: { maxWidth: '100%', flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'flex-end', gap: space.xs },
   codeAction: { minWidth: 44, minHeight: 44, maxWidth: '100%', flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space.xs, paddingHorizontal: space.sm, borderRadius: radius.sm },
   codeLabel: { flexShrink: 1, fontWeight: '500' },
   wrappedCode: { width: '100%' },
+  // Room for the scroll bar, which would lie over the last line.
+  scrolledCode: { paddingBottom: space.sm },
   code: { fontFamily: mono, fontSize: 13, lineHeight: 20 },
   mathBlock: { minWidth: '100%', justifyContent: 'center' },
   quote: { borderLeftWidth: 3, paddingLeft: space.md, gap: space.sm },
