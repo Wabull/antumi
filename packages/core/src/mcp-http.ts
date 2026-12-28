@@ -1,6 +1,13 @@
 // The client side of MCP's streamable HTTP transport: each JSON-RPC message is POSTed to the
 // server's one address, and what comes back, a JSON body or an event stream, is the server's
 // messages. The session the server names at initialize goes on every later request.
+import type { McpProbeCause } from '@antumi/protocol'
+
+export class McpHttpError extends Error {
+  constructor(message: string, readonly failure: Extract<McpProbeCause, { kind: 'unreachable' | 'http' }>) {
+    super(message)
+  }
+}
 
 const SESSION_HEADER = 'mcp-session-id'
 const VERSION_HEADER = 'mcp-protocol-version'
@@ -48,15 +55,16 @@ export class McpHttpSession {
         if (renewed) { await response.body?.cancel().catch(() => {}); response = await post() }
       }
     } catch (error) {
-      if (isRequest(message)) received(failure(message, `连不上 ${this.url}：${reason(error)}`))
-      throw error
+      const text = `连不上 ${this.url}：${reason(error)}`
+      if (isRequest(message)) received(failure(message, text))
+      throw new McpHttpError(text, unreachableFailure(this.url, error))
     }
     const session = response.headers.get(SESSION_HEADER)
     if (session) this.session = session
     this.lastStatus = response.ok ? null : response.status
     if (!response.ok) {
       const text = (await response.text().catch(() => '')).slice(0, 500)
-      const error = new Error(`HTTP ${response.status}${text ? `：${text}` : ''}`)
+      const error = new McpHttpError(`HTTP ${response.status}${text ? `：${text}` : ''}`, { kind: 'http', status: response.status, detail: text || null })
       if (isRequest(message)) received(failure(message, error.message))
       throw error
     }
@@ -106,8 +114,20 @@ function failure(request: Message, text: string): Message {
 }
 
 function reason(error: unknown): string {
-  const cause = error instanceof Error && error.cause instanceof Error ? `（${error.cause.message}）` : ''
-  return `${error instanceof Error ? error.message : String(error)}${cause}`
+  const { message, cause } = reasonParts(error)
+  return `${message}${cause === null ? '' : `（${cause}）`}`
+}
+
+function reasonParts(error: unknown): { message: string; cause: string | null } {
+  return {
+    message: error instanceof Error ? error.message : String(error),
+    cause: error instanceof Error && error.cause instanceof Error ? error.cause.message : null
+  }
+}
+
+function unreachableFailure(url: string, error: unknown): Extract<McpProbeCause, { kind: 'unreachable' }> {
+  const { message, cause } = reasonParts(error)
+  return { kind: 'unreachable', url, message, cause }
 }
 
 function parseMessage(text: string): Message | null {
