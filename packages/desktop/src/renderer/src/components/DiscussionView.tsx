@@ -10,6 +10,7 @@ import { replyTaskDraft, summaryTaskDraft } from '../discussion-task'
 import { messageTime, reasonText } from '../labels'
 import { setPreference, usePreferences } from '../preferences'
 import { ChatMarkdown } from './ChatMarkdown'
+import { ChatBackdrop } from './ChatBackdrop'
 import { effortLabel } from './ChatOptionsBar'
 import { DiscussionComposer, type DiscussionComposerHandle } from './DiscussionComposer'
 import { DiscussionDot } from './DiscussionActions'
@@ -643,23 +644,26 @@ function DiscussionViewBody({ id }: { id: string }) {
           </ul>
           {review && posts && <ReviewProgress discussion={discussion} posts={posts} />}
           {research && posts && <ResearchProgress discussion={discussion} posts={posts} />}
-          <div
-            ref={list}
-            className="chat-list discussion-list"
-            onScroll={(event) => {
-              const element = event.currentTarget
-              pinned.current = !find.open && element.scrollHeight - element.scrollTop - element.clientHeight < 48
-            }}
-          >
-            <UserPost
-              text={discussion.topic}
-              markdown
-              discussionId={id}
-              postId={discussion.openingAttachments?.postId}
-              images={discussion.openingAttachments?.images}
-              files={discussion.openingAttachments?.files}
-            />
-            {posts ? free ? <FreeChat discussion={discussion} posts={posts} /> : review ? <ReviewRounds discussion={discussion} posts={posts} /> : research ? <ResearchRounds discussion={discussion} posts={posts} /> : <Rounds discussion={discussion} posts={posts} /> : !outOfReach && <p className="muted">{tr('DiscussionView.loadingPosts', { value1: <Spinner /> })}</p>}
+          <div className="chat-list-frame">
+            <ChatBackdrop />
+            <div
+              ref={list}
+              className="chat-list discussion-list"
+              onScroll={(event) => {
+                const element = event.currentTarget
+                pinned.current = !find.open && element.scrollHeight - element.scrollTop - element.clientHeight < 48
+              }}
+            >
+              <UserPost
+                text={discussion.topic}
+                markdown
+                discussionId={id}
+                postId={discussion.openingAttachments?.postId}
+                images={discussion.openingAttachments?.images}
+                files={discussion.openingAttachments?.files}
+              />
+              {posts ? free ? <FreeChat discussion={discussion} posts={posts} /> : review ? <ReviewRounds discussion={discussion} posts={posts} /> : research ? <ResearchRounds discussion={discussion} posts={posts} /> : <Rounds discussion={discussion} posts={posts} /> : !outOfReach && <p className="muted">{tr('DiscussionView.loadingPosts', { value1: <Spinner /> })}</p>}
+            </div>
           </div>
           <div className="chat-dock" inert={outOfReach || undefined}>
             {!archived && <DiscussionRequests discussion={discussion} />}

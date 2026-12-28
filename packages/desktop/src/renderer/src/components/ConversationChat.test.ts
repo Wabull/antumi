@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { StateCreator } from 'zustand'
 import { createRpcClient, handoffMessage, scheduledRunMessage, UNATTENDED_NOTE, type ChatItem, type Conversation, type RpcConnection } from '@antumi/protocol'
 import { useWindow } from '../window-store'
+import { usePreferences } from '../preferences'
 import { useChat } from '../chat-state'
 import { getLanguage, setLanguage } from '../i18n'
 import { useInitialMessages } from '../initial-messages'
@@ -44,6 +45,23 @@ beforeEach(() => {
   useInitialMessages.setState({}, true)
   useChatDeliveries.setState({}, true)
   resetDismissedPetFailures()
+})
+
+it('keeps chat wallpaper beside the scrolling history, outside its content and dock', () => {
+  const previous = usePreferences.getState()
+  try {
+    usePreferences.setState({ backdropMode: 'preset', backdropPreset: 'forest', backdropScope: 'chat' })
+    const html = render()
+    expect(html).toMatch(/class="chat-list-frame"><div class="chat-backdrop"[^>]*data-chat-backdrop="forest"[^>]*><\/div><div class="chat-list"/)
+    expect(html.match(/data-chat-backdrop=/g)).toHaveLength(1)
+    expect(html).toContain('chat-dock-composer')
+    usePreferences.setState({ backdropScope: 'frame' })
+    expect(render()).not.toContain('data-chat-backdrop')
+    usePreferences.setState({ backdropScope: 'chat', backdropMode: 'none' })
+    expect(render()).not.toContain('data-chat-backdrop')
+  } finally {
+    usePreferences.setState(previous, true)
+  }
 })
 
 it('localizes the MCP connection warning as the chat language changes and leaves other output alone', async () => {

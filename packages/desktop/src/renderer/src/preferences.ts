@@ -251,6 +251,11 @@ export function migratePreferencesRecord(saved: unknown): unknown {
 }
 
 export function parsePreferences(saved: unknown): Preferences {
+  // Older versions take an unknown scope as Full window. A chat-specific mode reads as Off there.
+  if (typeof saved === 'object' && saved !== null && 'backdropScope' in saved && saved.backdropScope === 'chat' && 'backdropMode' in saved) {
+    if (saved.backdropMode === 'chat-preset') saved = { ...saved, backdropMode: 'preset' }
+    else if (saved.backdropMode === 'chat-image') saved = { ...saved, backdropMode: 'image' }
+  }
   const parsed = Preferences.safeParse(migratePreferencesRecord(saved))
   return parsed.success ? parsed.data : Preferences.parse({})
 }
@@ -344,7 +349,17 @@ usePreferences.subscribe((preferences, previous) => {
   const changed = Object.fromEntries(Object.entries(preferences).filter(([key, value]) => value !== Reflect.get(previous, key)))
   if (Object.keys(changed).length === 0) return
   try {
-    localStorage.setItem(PREFERENCES_KEY, JSON.stringify({ ...storedRecord(), ...changed }))
+    const saved = { ...storedRecord(), ...changed }
+    // Encode after merging. Another window may have changed just the scope or just the mode.
+    if ('backdropMode' in changed || 'backdropScope' in changed) {
+      const { backdropMode, backdropScope } = saved
+      if (backdropScope === 'chat' && (backdropMode === 'preset' || backdropMode === 'image')) {
+        saved.backdropMode = `chat-${backdropMode}`
+      } else if (backdropScope !== 'chat' && (backdropMode === 'chat-preset' || backdropMode === 'chat-image')) {
+        saved.backdropMode = backdropMode.slice('chat-'.length)
+      }
+    }
+    localStorage.setItem(PREFERENCES_KEY, JSON.stringify(saved))
   } catch {
     // Storage full or blocked: the change still applies for this session.
   }

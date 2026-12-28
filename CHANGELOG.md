@@ -4,6 +4,10 @@
 
 ## 未发布
 
+### 新功能
+
+- Choose Chat only in desktop Appearance to show presets and local images behind chat messages.（感谢 @Wabull 贡献）
+
 ### 修复
 
 - 用英文等非中文写的任务，Agent 的进度和回复不再变成中文；批准或退回计划时发出的话也跟随计划的语言。
