@@ -7594,7 +7594,7 @@ div.inspector-empty > p { margin: 0 0 8px; }
 }
 
 .chat-code-actions { display: flex; align-items: center; gap: 2px; }
-.chat-code[data-wrap] .chat-code-language { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-code-language { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Drawn diagrams (Mermaid and box-drawing): fit cleanly inside the reading column by default,
    expand to 100% with horizontal scrolling on demand, and open the fullscreen vector viewer on click. */
 .chat-diagram-figure-wrap {
@@ -7785,6 +7785,7 @@ div.inspector-empty > p { margin: 0 0 8px; }
   cursor: pointer;
 }
 .chat-code-run-more { padding: 0 3px; }
+.chat-code-wrap { white-space: nowrap; }
 .chat-code-run-button svg { width: 12px; height: 12px; }
 .chat-code-run-more svg { width: 12px; height: 12px; }
 .chat-diagram-toggle:hover,
@@ -7793,7 +7794,7 @@ div.inspector-empty > p { margin: 0 0 8px; }
 .chat-code-wrap:hover,
 .chat-code-run-more[aria-expanded='true'] { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
 .chat-code-wrap:focus-visible { outline: 2px solid var(--focus); }
-.chat-code-wrap[aria-pressed='true'] { background: var(--fill-2); color: var(--text); text-decoration: underline; text-underline-offset: 2px; }
+.chat-code-wrap[aria-pressed='true'] { background: var(--fill-2); color: var(--text); }
 .chat-markdown .chat-code pre {
   margin: 0;
   padding: 0 12px 12px;
