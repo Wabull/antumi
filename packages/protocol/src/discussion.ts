@@ -63,6 +63,11 @@ export const DEFAULT_DISCUSSION_REQUIREMENTS = [
   '- 每次发言尽量控制在 600 字以内，除非主题确实需要更多。'
 ].join('\n')
 
+// Built-in requirement texts shipped with the interface; when managed they follow its language.
+export const DISCUSSION_REQUIREMENT_PRESET_IDS = ['concise', 'compare', 'deep', 'debate', 'relay'] as const
+export const DiscussionRequirementPreset = z.enum(DISCUSSION_REQUIREMENT_PRESET_IDS)
+export type DiscussionRequirementPreset = z.infer<typeof DiscussionRequirementPreset>
+
 export const DiscussionMemberFields = z.object({
   // The saved agent it is (feature discussion-profiles): core then takes its agent, model, provider,
   // effort and name from that agent as it is when the member joins, and its conversation runs as
@@ -131,6 +136,12 @@ export const Discussion = z.object({
   format: DiscussionFormat.default('roundtable'),
   // Shared instructions for every turn; omitted by older cores, empty for no extra requirements.
   requirements: z.string().optional(),
+  // True when requirements is the shipped default rather than authored text. Omitted for older
+  // rows and cores whose provenance is unknown, which must be preserved as authored.
+  requirementsDefault: z.boolean().optional(),
+  // Which built-in preset owns the text when it follows the interface language. Absent with
+  // requirementsDefault true means the legacy concise default.
+  requirementsPreset: DiscussionRequirementPreset.optional(),
   projectPaths: z.array(z.string()),
   members: z.array(DiscussionMember),
   // Members taken out, for the names on what they said. Older cores leave it out.
@@ -208,6 +219,10 @@ export const DiscussionCreate = DiscussionAttachmentInput.extend({
   title: z.string().trim().max(200).optional(),
   topic: z.string().trim().max(MAX_DISCUSSION_TEXT),
   requirements: z.string().trim().max(MAX_DISCUSSION_REQUIREMENTS).default(DEFAULT_DISCUSSION_REQUIREMENTS),
+  // True only when the client left the shipped default untouched; omitted/false means authored or cleared.
+  requirementsDefault: z.boolean().optional(),
+  // The built-in preset whose language-managed text is submitted, when not the legacy concise default.
+  requirementsPreset: DiscussionRequirementPreset.optional(),
   projectPaths: z.array(z.string().trim().min(1)).max(MAX_TASK_REPOS),
   members: z.array(DiscussionMemberFields).min(MIN_DISCUSSION_MEMBERS).max(MAX_DISCUSSION_MEMBERS),
   // Which of members sums up.

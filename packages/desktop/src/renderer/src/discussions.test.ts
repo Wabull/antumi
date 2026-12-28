@@ -143,7 +143,8 @@ describe('group chat helpers', () => {
       chair: 1,
       rounds: 4,
       anonymous: true,
-      requirements: 'Focus on security'
+      requirements: 'Focus on security',
+      requirementsPreset: null
     })
 
     // Temporary edits to draft do not alter the source preset.

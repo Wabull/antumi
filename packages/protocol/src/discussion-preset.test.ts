@@ -114,6 +114,8 @@ describe('discussion presets protocol', () => {
       anonymous: true,
       requirements: 'Cite concrete file paths.'
     })
+    expect(fields.requirementsDefault).toBeUndefined()
+    expect(fields.requirementsPreset).toBeUndefined()
     expect('topic' in fields).toBe(false)
     expect('projectPaths' in fields).toBe(false)
     expect('openingAttachments' in fields).toBe(false)
@@ -132,5 +134,39 @@ describe('discussion presets protocol', () => {
     // Older discussions without explicit requirements default cleanly.
     const legacy = { ...sampleDiscussion, requirements: undefined }
     expect(discussionPresetFieldsFrom(legacy, 'Legacy').requirements).toBe(DEFAULT_DISCUSSION_REQUIREMENTS)
+    expect(discussionPresetFieldsFrom(legacy, 'Legacy').requirementsDefault).toBe(true)
+    expect(discussionPresetFieldsFrom(legacy, 'Legacy').requirementsPreset).toBeUndefined()
+    // Provenance travels from discussion to preset; explicit authored text stays authored.
+    expect(discussionPresetFieldsFrom({ ...sampleDiscussion, requirementsDefault: true }, 'Default').requirementsDefault).toBe(true)
+    expect(discussionPresetFieldsFrom({ ...sampleDiscussion, requirementsDefault: false }, 'Custom').requirementsDefault).toBe(false)
+    expect(discussionPresetFieldsFrom({ ...sampleDiscussion, requirementsPreset: 'deep', requirementsDefault: false }, 'Deep')).toMatchObject({
+      requirementsPreset: 'deep', requirementsDefault: false
+    })
+  })
+
+  it('keeps requirements provenance through preset fields and accepts older presets without it', () => {
+    const parsed = DiscussionPresetFields.parse({
+      name: 'Managed', chair: 0,
+      members: [{ agent: 'claude', name: 'A' }, { agent: 'codex', name: 'B' }],
+      requirements: DEFAULT_DISCUSSION_REQUIREMENTS, requirementsDefault: true, requirementsPreset: 'concise'
+    })
+    expect(parsed).toMatchObject({ requirementsDefault: true, requirementsPreset: 'concise' })
+    const deep = DiscussionPresetFields.parse({
+      ...parsed, requirements: 'Deep text', requirementsDefault: false, requirementsPreset: 'deep'
+    })
+    expect(deep).toMatchObject({ requirementsDefault: false, requirementsPreset: 'deep' })
+    const cleared = DiscussionPresetFields.parse({
+      ...parsed, requirements: '', requirementsDefault: false, requirementsPreset: undefined
+    })
+    expect(cleared).toMatchObject({ requirements: '', requirementsDefault: false })
+    expect(cleared.requirementsPreset).toBeUndefined()
+    const old = DiscussionPresetFields.parse({
+      name: 'Old', chair: 0,
+      members: [{ agent: 'claude', name: 'A' }, { agent: 'codex', name: 'B' }],
+      requirements: 'Old default text'
+    })
+    expect(old.requirements).toBe('Old default text')
+    expect(old.requirementsDefault).toBeUndefined()
+    expect(old.requirementsPreset).toBeUndefined()
   })
 })

@@ -4824,6 +4824,11 @@ export interface MessageValues {
   "DiscussionRequirements.choosingAPresetReplacesTheContentBelowYou": NoValues
   "DiscussionRequirements.sharedRequirementsForLengthStyleReasoningOrOutput": NoValues
   "DiscussionRequirements.appliesToEveryMemberEveryRoundAndThe": NoValues
+  "DiscussionRequirements.defaultRequirements": NoValues
+  "DiscussionRequirements.compareRequirements": NoValues
+  "DiscussionRequirements.deepRequirements": NoValues
+  "DiscussionRequirements.debateRequirements": NoValues
+  "DiscussionRequirements.relayRequirements": NoValues
   "DraftBranchPicker.branchTheNewWorktreeFromHere": NoValues
   "DraftBranchPicker.workOnThisBranchChoosingAnotherSwitchesThe": NoValues
   "DraftBranchPicker.from": NoValues

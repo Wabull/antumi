@@ -802,7 +802,13 @@ export const MIGRATIONS = [
   `CREATE INDEX IF NOT EXISTS conversation_stages_provider_session ON conversation_stages(provider_session_id) WHERE provider_session_id IS NOT NULL;
    CREATE INDEX IF NOT EXISTS conversations_parent ON conversations(parent_conversation_id) WHERE parent_conversation_id IS NOT NULL;
    CREATE INDEX IF NOT EXISTS conversations_routine ON conversations(routine_id) WHERE routine_id IS NOT NULL;
-   CREATE INDEX IF NOT EXISTS chat_turns_ended ON chat_turns(ended_at) WHERE task_id IS NULL;`
+   CREATE INDEX IF NOT EXISTS chat_turns_ended ON chat_turns(ended_at) WHERE task_id IS NULL;`,
+  // Whether stored requirements are the shipped default (1), authored or cleared (0), or older
+  // unknown text (NULL). NULL requirements text itself is recognizable as the legacy default.
+  `ALTER TABLE discussions ADD COLUMN requirements_default INTEGER;`,
+  // Which built-in requirement preset owns the text while it follows the interface language;
+  // NULL for authored text and for the legacy concise default.
+  `ALTER TABLE discussions ADD COLUMN requirements_preset TEXT;`
 ]
 
 

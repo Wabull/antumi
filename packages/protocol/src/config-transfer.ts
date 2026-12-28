@@ -47,7 +47,16 @@ export type ConfigTransferAgent = z.infer<typeof ConfigTransferAgent>
 export const ConfigTransferSquad = z.object({ sourceId: z.string().uuid(), fields: SquadFields })
 export type ConfigTransferSquad = z.infer<typeof ConfigTransferSquad>
 
-export const ConfigTransferDiscussionPreset = z.object({ sourceId: z.string().uuid(), fields: DiscussionPresetFields })
+// Files written before requirements existed omit the field; those presets keep following the default
+// language. Explicit empty or stored old text keeps its own meaning.
+const ConfigTransferDiscussionPresetFields = z.preprocess((value) => {
+  if (typeof value === 'object' && value !== null && !('requirements' in value) && !('requirementsDefault' in value) && !('requirementsPreset' in value)) {
+    return { ...value, requirementsDefault: true }
+  }
+  return value
+}, DiscussionPresetFields)
+
+export const ConfigTransferDiscussionPreset = z.object({ sourceId: z.string().uuid(), fields: ConfigTransferDiscussionPresetFields })
 export type ConfigTransferDiscussionPreset = z.infer<typeof ConfigTransferDiscussionPreset>
 
 export const ConfigTransferChatCommand = z.object({ sourceId: z.string().uuid(), fields: ChatCommandFields })

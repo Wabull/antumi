@@ -587,9 +587,67 @@ describe('DiscussionService', () => {
     const db = new DatabaseSync(path.join(root, 'antumi.db'))
     try { db.prepare('UPDATE discussions SET requirements = NULL WHERE id = ?').run(discussion.id) } finally { db.close() }
     expect(discussions.get(discussion.id).requirements).toBe(DEFAULT_DISCUSSION_REQUIREMENTS)
+    expect(discussions.get(discussion.id).requirementsDefault).toBe(true)
     const omitted = await discussions.create(fields())
     await until(() => state(omitted.id) === 'done')
     expect(discussions.get(omitted.id).requirements).toBe(DEFAULT_DISCUSSION_REQUIREMENTS)
+    expect(discussions.get(omitted.id).requirementsDefault).toBe(false)
+  })
+
+  it('persists requirements provenance separately from the stored text and survives restart', async () => {
+    const managed = await discussions.create(fields({ requirements: 'Use English defaults.', requirementsDefault: true }))
+    const managedDeep = await discussions.create(fields({ requirements: 'Deep English text.', requirementsDefault: false, requirementsPreset: 'deep' }))
+    const authoredSame = await discussions.create(fields({ requirements: DEFAULT_DISCUSSION_REQUIREMENTS, requirementsDefault: false }))
+    const cleared = await discussions.create(fields({ requirements: '', requirementsDefault: false }))
+    for (const item of [managed, managedDeep, authoredSame, cleared]) await until(() => state(item.id) === 'done')
+    expect(discussions.get(managed.id)).toMatchObject({ requirements: 'Use English defaults.', requirementsDefault: true })
+    expect(discussions.get(managed.id)?.requirementsPreset).toBeUndefined()
+    expect(discussions.get(managedDeep.id)).toMatchObject({ requirements: 'Deep English text.', requirementsDefault: false, requirementsPreset: 'deep' })
+    expect(discussions.get(authoredSame.id)).toMatchObject({ requirements: DEFAULT_DISCUSSION_REQUIREMENTS, requirementsDefault: false })
+    expect(discussions.get(authoredSame.id)?.requirementsPreset).toBeUndefined()
+    expect(discussions.get(cleared.id)).toMatchObject({ requirements: '', requirementsDefault: false })
+    discussions.close()
+    serve()
+    expect(discussions.get(managed.id)).toMatchObject({ requirements: 'Use English defaults.', requirementsDefault: true })
+    expect(discussions.get(managedDeep.id)).toMatchObject({ requirements: 'Deep English text.', requirementsDefault: false, requirementsPreset: 'deep' })
+    expect(discussions.get(authoredSame.id)).toMatchObject({ requirements: DEFAULT_DISCUSSION_REQUIREMENTS, requirementsDefault: false })
+    expect(discussions.get(cleared.id)).toMatchObject({ requirements: '', requirementsDefault: false })
+    expect(discussions.list().find((item) => item.id === authoredSame.id)).toMatchObject({ requirements: DEFAULT_DISCUSSION_REQUIREMENTS, requirementsDefault: false })
+  })
+
+  it('sends localized built-in requirements verbatim to every member and the chair', async () => {
+    const requirements = [
+      '- Develop the answer as fully as the question needs; do not limit its length.',
+      '- Give arguments and evidence; when citing project code, name the file and line numbers.',
+      '- Actively check counterexamples, edge cases, and alternative explanations, and state uncertainties clearly.',
+      '- Summarize the key conclusions, disagreements, and questions that still need verification.'
+    ].join('\n')
+    const discussion = await discussions.create(fields({ requirements, requirementsDefault: false, requirementsPreset: 'deep' }))
+    await until(() => state(discussion.id) === 'done')
+    expect(discussions.get(discussion.id)).toMatchObject({
+      requirements, requirementsDefault: false, requirementsPreset: 'deep'
+    })
+    for (const member of discussion.members) {
+      for (const prompt of prompts(discussion, member.name)) {
+        expect(prompt).toContain(`## 用户的讨论要求\n${requirements}`)
+      }
+    }
+  })
+
+  it('recognizes legacy null requirements as default but keeps ambiguous old text and empty as authored', async () => {
+    const row = await discussions.create(fields({ requirements: DEFAULT_DISCUSSION_REQUIREMENTS, requirementsDefault: true }))
+    await until(() => state(row.id) === 'done')
+    const db = new DatabaseSync(path.join(root, 'antumi.db'))
+    try {
+      // Simulate a row from before provenance was stored, with old default text: preserve it.
+      db.prepare('UPDATE discussions SET requirements_default = NULL WHERE id = ?').run(row.id)
+      expect(discussions.get(row.id)).toMatchObject({ requirements: DEFAULT_DISCUSSION_REQUIREMENTS, requirementsDefault: false })
+      // Simulate a legacy row with no requirements text at all: that one is recognizable as default.
+      db.prepare('UPDATE discussions SET requirements = NULL, requirements_default = NULL WHERE id = ?').run(row.id)
+      expect(discussions.get(row.id)).toMatchObject({ requirements: DEFAULT_DISCUSSION_REQUIREMENTS, requirementsDefault: true })
+      db.prepare("UPDATE discussions SET requirements = '', requirements_default = NULL WHERE id = ?").run(row.id)
+      expect(discussions.get(row.id)).toMatchObject({ requirements: '', requirementsDefault: false })
+    } finally { db.close() }
   })
 
   it('sums up early once every member holds its position', async () => {
