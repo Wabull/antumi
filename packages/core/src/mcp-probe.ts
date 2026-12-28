@@ -34,7 +34,7 @@ const STAGE_NAMES: Record<McpProbeStage, string> = { initialize: '初始化', li
 
 // The legacy error text stays in error for older clients; the structured failure carries the same
 // facts for clients that say the generated parts in their own language.
-function legacyCause(cause: McpProbeCause): string {
+export function legacyCause(cause: McpProbeCause): string {
   switch (cause.kind) {
     case 'unreachable': return `连不上 ${cause.url}：${cause.message}${cause.cause === null ? '' : `（${cause.cause}）`}`
     case 'http': return `HTTP ${cause.status}${cause.detail === null ? '' : `：${cause.detail}`}`
@@ -43,6 +43,7 @@ function legacyCause(cause: McpProbeCause): string {
     case 'launch': return `启动不了 ${cause.command}：${cause.detail}`
     case 'exited': return `进程退出了（${cause.code ?? '信号'}）`
     case 'timeout': return `${cause.seconds} 秒内没有回应`
+    case 'noPluginTools': return '插件现在没有提供工具，请查看插件是否正常或需要更新'
   }
 }
 

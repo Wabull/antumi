@@ -76,7 +76,8 @@ export const McpProbeCause = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('closed') }),
   z.object({ kind: z.literal('launch'), command: z.string(), detail: z.string() }),
   z.object({ kind: z.literal('exited'), code: z.number().int().nullable() }),
-  z.object({ kind: z.literal('timeout'), seconds: z.number() })
+  z.object({ kind: z.literal('timeout'), seconds: z.number() }),
+  z.object({ kind: z.literal('noPluginTools') })
 ])
 export type McpProbeCause = z.infer<typeof McpProbeCause>
 

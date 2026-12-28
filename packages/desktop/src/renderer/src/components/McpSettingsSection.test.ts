@@ -281,6 +281,8 @@ describe('generated MCP probe text', () => {
     expect(mcpProbeErrorText({ error: '', failure: { stage: null, cause: { kind: 'http', status: 502, detail: null } } })).toBe('HTTP 502')
     expect(mcpProbeErrorText({ error: '', failure: { stage: 'initialize', cause: { kind: 'http', status: 401, detail: '请先登录：令牌已过期。\n第二行' } } })).toBe('Initialization failed: HTTP 401: 请先登录：令牌已过期。\n第二行')
 
+    expect(mcpProbeErrorText({ error: '', failure: { stage: null, cause: { kind: 'noPluginTools' } } })).toBe('The plugin offers no tools right now. Check whether it is working or needs an update.')
+
     await setLanguage('pt-BR')
     expect(mcpProbeErrorText({ error: '', failure: { stage: 'listTools', cause: { kind: 'closed' } } })).toBe('Conexão encerrada ao listar ferramentas')
     expect(mcpProbeErrorText({ error: '', failure: { stage: null, cause: { kind: 'timeout', seconds: 2 } } })).toBe('Sem resposta em 2 segundos')

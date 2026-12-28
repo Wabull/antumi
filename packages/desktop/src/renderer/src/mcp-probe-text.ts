@@ -13,6 +13,7 @@ function causeText(cause: McpProbeCause): string {
     case 'launch': return t('McpSettingsSection.probeLaunchFailed', { command: cause.command, detail: cause.detail })
     case 'exited': return cause.code === null ? t('McpSettingsSection.probeExitedSignal') : t('McpSettingsSection.probeExited', { code: cause.code })
     case 'timeout': return t('McpSettingsSection.probeTimedOut', { seconds: cause.seconds })
+    case 'noPluginTools': return t('McpSettingsSection.probeNoPluginTools')
   }
 }
 
