@@ -2,7 +2,7 @@ import { backdropCssVariables, resolveActiveBackdrop, type BackdropSettings } fr
 import { canManageWallpaper } from '../desktop-bridge'
 import { usePreferences } from '../preferences'
 
-// A sibling of the scroller so the image stays put and the list keeps its own mask and scroll range.
+// First in a chat page, behind its header, messages and composer alike.
 export function ChatBackdrop({ preview }: { preview?: BackdropSettings }) {
   const settings = usePreferences((s) => preview ?? (s.backdropScope === 'chat' ? s : null))
   if (settings?.backdropScope !== 'chat' || (typeof document !== 'undefined' && document.documentElement.hasAttribute('data-window'))) return null

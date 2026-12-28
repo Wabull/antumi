@@ -39,7 +39,6 @@ import { editMessage, useMessageEdit } from '../message-edits'
 import { agentLabel, chatDayAndTime, dayAndTime, messageTime } from '../labels'
 import { usePreferences } from '../preferences'
 import { ChatDock } from './ChatDock'
-import { ChatBackdrop } from './ChatBackdrop'
 import { ChatMessageList } from './ChatMessageList'
 import { AgentDelegationQuestion, AgentDelegationResult } from './AgentDelegation'
 import { PullRequestEvent, PullRequestNews } from './PullRequestEvent'
@@ -1439,7 +1438,6 @@ export function ConversationChat({ conversation, surface, onHandoff, variant = '
     <div className="chat-view" data-variant={variant} data-conversation-id={id} ref={view} data-searching={find.searching || undefined} data-width={width} {...typeface}>
       {variant !== 'compact' && <ChatFind key={id} state={find} scope={view} container={list} onOpen={findOpened} hasOlder={Boolean(page?.before)} loadOlder={loadOlder} />}
       <div className="chat-list-frame">
-        <ChatBackdrop />
         <div
           className="chat-list"
           ref={list}

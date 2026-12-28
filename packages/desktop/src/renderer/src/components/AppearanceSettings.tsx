@@ -154,8 +154,8 @@ function AppearancePreview({ section, comparing, onCompare, draft }: { section: 
         <div className="appearance-preview-toolbar"><ChatIcon /><span>Antumi</span><span className="appearance-preview-sample">{t('SettingsPage.sample')}</span></div>
         {section === 'markdown' ? <MarkdownThemePreview theme={markdownSelection} packs={markdownPacks} reading={preview} /> : <>
         <div className="appearance-preview-chat chat-view" {...previewTypeface}>
+          {chatPreview && <ChatBackdrop preview={preview} />}
           <div className="appearance-preview-thread" data-width={chatWidth} style={readingStyle(preview)}>
-            {chatPreview && <ChatBackdrop preview={preview} />}
             <p className="appearance-preview-user">{t('SettingsPage.previewPrompt')}</p>
             <div className="appearance-preview-agent"><span className="appearance-preview-mark"><RobotIcon /></span><strong>Agent</strong></div>
             <details className="appearance-preview-work" key={String(foldTurns)} open={!foldTurns}>

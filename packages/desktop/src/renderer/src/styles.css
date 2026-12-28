@@ -13642,42 +13642,32 @@ summary.plugin-run:focus-visible { outline: 2px solid var(--focus); outline-offs
   .provider-quota-alert { animation: none; }
 }
 
-/* Clip the blurred image alone. The message ticks can still extend outside the frame. */
+/* A background behind the whole chat page: its regions let it through, and what is boxed (the input,
+   approvals, notices) stays on the page's own surface. */
 .chat-backdrop {
   position: absolute;
   inset: 0;
+  z-index: -1;
   overflow: clip;
   pointer-events: none;
-  /* Composite the filter separately so it cannot change text antialiasing in the dock. */
-  transform: translateZ(0);
   opacity: 0.38;
 }
-/* Keep secondary text legible over the image, leaving the solid notices in their own palette. */
-.chat-list-frame, .appearance-preview-chat {
-  --chat-original-muted: var(--text-muted);
-  --chat-original-tertiary: var(--text-3);
+.terminal-view:has(> .chat-backdrop) { position: relative; isolation: isolate; }
+.terminal-view:has(> .chat-backdrop) :is(.detail-header, .terminal-body, .chat-view) { background: transparent; }
+/* Secondary text is stronger over the image, and as it was on the boxes. */
+body, .appearance-preview-window {
+  --chat-plain-muted: var(--text-muted);
+  --chat-plain-tertiary: var(--text-3);
 }
-.chat-backdrop + .chat-list, .appearance-preview-thread:has(> .chat-backdrop) {
-  --text-muted: color-mix(in srgb, var(--chat-original-muted) 65%, var(--text));
+.terminal-view:has(> .chat-backdrop), .appearance-preview-chat:has(> .chat-backdrop) {
+  --text-muted: color-mix(in srgb, var(--chat-plain-muted) 65%, var(--text));
   --text-3: var(--text-muted);
 }
-.conversation-view[data-pane-active='false'] .chat-list-frame { --chat-canvas: var(--bg); }
-.chat-backdrop + .chat-list .chat-entry:has(> .chat-notice, > .chat-request-line, > .chat-usage-limit) {
-  position: relative;
-  --text-muted: var(--chat-original-muted);
-  --text-3: var(--chat-original-tertiary);
+.chat-backdrop ~ .terminal-body :is(.chat-input-card, .chat-intervention, .chat-request, .chat-pane-reply, .inspector-panel, .chat-entry:has(> .chat-notice, > .chat-request-line, > .chat-usage-limit)) {
+  --text-muted: var(--chat-plain-muted);
+  --text-3: var(--chat-plain-tertiary);
 }
-/* Put the original canvas behind the row without changing the card's own corners or focus ring. */
-.chat-backdrop + .chat-list .chat-entry:has(> .chat-notice, > .chat-request-line, > .chat-usage-limit)::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  border-radius: inherit;
-  background: var(--chat-canvas, var(--surface));
-  transform: translateZ(0);
-}
+.chat-backdrop ~ .terminal-body :is(.chat-pane-reply, .chat-entry:has(> .chat-notice, > .chat-request-line, > .chat-usage-limit)) { background: var(--surface); }
 
 /* One wallpaper stage per window; region shells never repaint the wallpaper. */
 :root[data-backdrop]:not([data-window='request-popup'], [data-window='desktop-pet']) .app {

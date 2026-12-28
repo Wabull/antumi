@@ -613,7 +613,7 @@ afterEach(() => {
 })
 
 describe('DiscussionView typing performance and reactivity', () => {
-  it('toggles the chat backdrop beside the same history without replacing the composer', () => {
+  it('toggles the chat backdrop behind the whole page without replacing the history or the composer', () => {
     useDiscussionPosts.setState({ [DISC_1]: makeMultiRoundPosts(DISC_1, 1) }, true)
     const host = mount(createElement(DiscussionView, { id: DISC_1 }))
     const history = host.querySelector('.discussion-list')
@@ -621,7 +621,7 @@ describe('DiscussionView typing performance and reactivity', () => {
     expect(host.querySelector('.chat-backdrop')).toBeNull()
     act(() => usePreferences.setState({ backdropMode: 'preset', backdropScope: 'chat' }))
     const layer = host.querySelector('.chat-backdrop')
-    expect(layer?.nextSibling).toBe(history)
+    expect(layer?.parentElement).toBe(host.querySelector('.discussion-view'))
     expect(layer?.getAttribute('aria-hidden')).toBe('true')
     act(() => setPreference('backdropScope', 'full'))
     expect(host.querySelector('.chat-backdrop')).toBeNull()
