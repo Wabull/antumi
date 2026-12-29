@@ -128,10 +128,10 @@ function Age({ at, now, children }: { at: number; now: number; children?: ReactN
   return <span className="conversation-age" title={new Date(at).toLocaleString(getLanguage())}>{children}{shortTimeAgo(at, now)}</span>
 }
 
-function Highlighted({ text, query }: { text: string; query: string }) {
+export function ConversationSnippet({ id, text, query }: { id?: string; text: string; query: string }) {
   const at = text.toLowerCase().indexOf(query.toLowerCase())
-  if (at < 0) return <>{text}</>
-  return <>{text.slice(0, at)}<mark>{text.slice(at, at + query.length)}</mark>{text.slice(at + query.length)}</>
+  return <span id={id} className="conversation-snippet">{at < 0 ? text :
+    <>{text.slice(0, at)}<mark>{text.slice(at, at + query.length)}</mark>{text.slice(at + query.length)}</>}</span>
 }
 
 // Under a project's heading, the primary project goes without saying: only the others it reaches.
@@ -398,7 +398,7 @@ function ConversationRow({ conversation, pull, host, heading, mark, interrupted,
       {conversation.context && <ContextUsage context={conversation.context} showTokens shape="meter" />}
     </span>
     {meta}
-    {hit?.snippet && <span className="conversation-snippet"><Highlighted text={hit.snippet} query={query} /></span>}
+    {hit?.snippet && <ConversationSnippet text={hit.snippet} query={query} />}
   </button>
 }
 
@@ -466,6 +466,6 @@ function TaskRow({ task, conversation, team, pull, host, heading, mark, interrup
       {conversation.context && <ContextUsage context={conversation.context} showTokens shape="meter" />}
     </span>
     {meta}
-    {hit?.snippet && <span className="conversation-snippet"><Highlighted text={hit.snippet} query={query} /></span>}
+    {hit?.snippet && <ConversationSnippet text={hit.snippet} query={query} />}
   </button>
 }

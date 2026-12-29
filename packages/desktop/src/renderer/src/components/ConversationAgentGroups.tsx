@@ -1,25 +1,29 @@
 import { useId, useState, type ReactNode } from 'react'
-import { forChannels } from '@antumi/protocol'
+import { conversationAsking, forChannels, type ConversationSearchHit } from '@antumi/protocol'
 import type { HostKey } from '../../../shared/backend-location'
 import { openAgentHome } from '../agent-home'
 import type { AgentGroupEntry, AgentGroupSection } from '../conversation-agent-groups'
 import { groupActivity } from '../conversation-list-items'
+import { conversationGlyph, conversationState } from '../conversation-state'
 import type { RowMark } from '../host-marks'
 import type { CoreState } from '../host-store'
 import { t } from '../i18n'
 import { useMerged } from '../merged-hosts'
+import type { HostMessageHits } from '../message-hits'
 import { newAgentConversation } from '../pinned-agents'
 import { MascotAvatar } from './AgentAvatar'
 import { ConversationActivityBadge } from './ConversationGroupActivity'
+import { ConversationSnippet } from './ConversationListRow'
 import { Mark } from './HostMark'
 import { ChevronDownIcon, PlusIcon } from './icons'
 
 const unseenIds = (state: CoreState) => state.unseen
 const agentKey = (host: HostKey, id: string) => `${host} ${id}`
 
-export function ConversationAgentGroups({ sections, query, current, markOf, interrupted, rows }: {
+export function ConversationAgentGroups({ sections, query, hitsOf, current, markOf, interrupted, rows }: {
   sections: readonly (AgentGroupSection & { host: HostKey })[]
   query: string
+  hitsOf: HostMessageHits['of']
   current: string | null
   markOf: (host: HostKey) => RowMark
   interrupted: (host: HostKey) => boolean
@@ -37,7 +41,7 @@ export function ConversationAgentGroups({ sections, query, current, markOf, inte
       </h3>
       <ul>
         {items.map((entry) => {
-          const { profile } = entry
+          const { profile, home } = entry
           const key = agentKey(host, profile.id)
           const choice = choices.get(key)
           const selectedSideChat = entry.items.some((item) => item.id === current)
@@ -59,7 +63,8 @@ export function ConversationAgentGroups({ sections, query, current, markOf, inte
             <Mark host={host} mark={markOf(host)} interrupted={interrupted(host)} />
             {!expanded && <ConversationActivityBadge counts={groupActivity(entry.items, unseen)} />}
           </>
-          return <AgentDisclosure key={key} host={host} entry={entry} active={entry.home?.id === current} interrupted={interrupted(host)}
+          return <AgentDisclosure key={key} host={host} entry={entry} active={home?.id === current} interrupted={interrupted(host)}
+            unread={Boolean(home && unseen[home.id])} hit={query && home ? hitsOf(host)?.get(home.id) : undefined} query={query}
             expanded={expanded} toggle={toggle} trailing={trailing}>
             {expanded && entry.items.length > 0 ? <ul className="agent-group-chats">{rows(host, entry)}</ul> : null}
           </AgentDisclosure>
@@ -69,11 +74,14 @@ export function ConversationAgentGroups({ sections, query, current, markOf, inte
   ))
 }
 
-function AgentDisclosure({ host, entry: { profile, home, homeSupported, items }, active, interrupted, expanded, toggle, trailing, children }: {
+function AgentDisclosure({ host, entry: { profile, home, homeSupported, items }, active, interrupted, unread, hit, query, expanded, toggle, trailing, children }: {
   host: HostKey
   entry: AgentGroupEntry
   active: boolean
   interrupted: boolean
+  unread: boolean
+  hit: ConversationSearchHit | undefined
+  query: string
   expanded: boolean
   toggle: () => void
   trailing: ReactNode
@@ -85,16 +93,29 @@ function AgentDisclosure({ host, entry: { profile, home, homeSupported, items },
   const canOpenHome = supportsSideChats && homeSupported && (!interrupted || home !== null)
   const openLabel = canOpenHome ? t('ConversationList.openAgentHome', { name: profile.name }) : profile.name
   const foldLabel = t('ConversationList.agentSideChats', { name: profile.name })
+  const state = home ? conversationState(home) : null
+  const asking = home && conversationAsking(home)
+  const glyph = home ? (asking ? 'awaiting' : conversationGlyph(home, unread)) : 'idle'
+  const label = asking ? t('ChatWorking.waitingForYourAnswer') : state?.label
+  const statusLabel = [glyph !== 'unseen' && label, unread && t('ConversationStatus.newActivity')].filter(Boolean).join(' · ')
+  const describedBy = [statusLabel && `${disclosure}-status`, hit?.snippet && `${disclosure}-hit`].filter(Boolean).join(' ')
   return <li>
     <div className="agent-group-row">
       <button type="button" className="task-row conversation-row agent-group-agent-row" aria-label={openLabel} aria-current={active || undefined}
-        title={openLabel} disabled={!canOpenHome} onClick={() => void openAgentHome(host, profile.id)}>
-        <span className="agent-status-mark" data-glyph="idle"><MascotAvatar id={profile.id} avatar={profile.avatar} /></span>
+        aria-describedby={describedBy || undefined} title={openLabel} disabled={!canOpenHome}
+        onClick={() => void openAgentHome(host, profile.id, hit ? { hit, query } : undefined)}>
+        <span className="agent-status-mark" data-glyph={glyph} id={`${disclosure}-status`} role={home ? 'img' : undefined} aria-label={statusLabel || undefined}
+          title={state?.detail ?? (statusLabel || undefined)}>
+          <MascotAvatar id={profile.id} avatar={profile.avatar} />
+          {glyph !== 'idle' && <span className="agent-status-ring" aria-hidden="true" />}
+          {unread && glyph !== 'unseen' && <span className="agent-group-home-unread" aria-hidden="true" />}
+        </span>
         <span className="task-row-title">{profile.name}</span>
         <span className="agent-group-agent-trailing">
           {trailing}
           <span className="count" aria-hidden="true" title={count}>{items.length}</span>
         </span>
+        {hit?.snippet && <ConversationSnippet id={`${disclosure}-hit`} text={hit.snippet} query={query} />}
       </button>
       <button type="button" className="icon-button conversation-family-fold agent-group-toggle" data-expanded={expanded || undefined}
         aria-expanded={expanded} aria-controls={disclosure} aria-label={foldLabel} aria-describedby={`${disclosure}-count`}

@@ -950,7 +950,7 @@ export const ConversationList = memo(function ConversationList() {
           </section>
         })}
       {groupedByProfile && <>
-        <ConversationAgentGroups sections={agentSections} query={needle} current={current} markOf={rowMark} interrupted={interruptedHost}
+        <ConversationAgentGroups sections={agentSections} query={needle} hitsOf={messageHits.of} current={current} markOf={rowMark} interrupted={interruptedHost}
           rows={(host, entry) => entry.items.map((item) => row(host, item, {
             heading: 'none', markOf: () => null, origin: itemOrigin(item), underAgent: true,
             orderScope: manual ? agentGroupRowScope(entry.profile.id) : undefined

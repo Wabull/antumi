@@ -822,6 +822,7 @@ body.stacked-panel-resizing * {
 .agent-group-row > .agent-group-agent-row { --mark-rows: 1; align-items: center; padding-inline-end: 40px; }
 .agent-group-agent-row:disabled { cursor: default; }
 .agent-group-agent-trailing { display: inline-flex; align-items: center; gap: 8px; color: var(--text-3); font-size: 12px; }
+.agent-group-home-unread { position: absolute; inset-block-start: -4px; inset-inline-end: -4px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
 .agent-group-row > .agent-group-toggle { position: absolute; inset-inline-end: 6px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; margin: 0; }
 .agent-group-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 @media (prefers-reduced-motion: reduce) { .agent-group-toggle svg { transition: none; } }
