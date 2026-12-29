@@ -138,7 +138,8 @@ export function arrangePart({ state, preferences, rows, current, hits, openTodos
   const archivedAll = arranged.rest.filter(itemArchived)
   const match = searching ? found : null
   const grouped = groupedProfiles.length > 0 ? arrangeAgentGroups(all, groupedProfiles, state.agentGroups, {
-    kinds, sort, match, named, priorities, order: manual ? preferences.conversationSidebarOrder.rows : null
+    kinds, sort, match, named, priorities, order: manual ? preferences.conversationSidebarOrder.rows : null,
+    homeConversations: offers.homes ? state.conversations : null
   }) : { sections: [], rest: all }
   const visible = visibleItems(grouped.rest, { by, selected: current, match })
   const arrangedGroups = arrangeItems(visible, by === 'host' ? 'none' : by, sort, { flat: searching, pinnedProjects: preferences.pinnedProjects, priorities })

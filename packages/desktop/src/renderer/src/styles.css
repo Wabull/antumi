@@ -816,14 +816,15 @@ body.stacked-panel-resizing * {
 .sidebar-section-icon { width: 16px; height: 16px; display: grid; place-items: center; flex-shrink: 0; color: var(--text-muted); }
 .sidebar-section-icon svg { width: 16px; height: 16px; }
 .conversation-list ul { margin: 0; padding: 0 8px 12px; list-style: none; }
-.conversation-list-view { margin: 0 8px 8px; }
-.conversation-list-view .segmented { display: flex; }
-.conversation-list-view .segmented button { flex: 1; min-width: 0; overflow: hidden; padding-inline: 6px; text-overflow: ellipsis; white-space: nowrap; }
 .conversation-group-title { display: flex; align-items: center; margin: 0; padding: 0 8px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
 .agent-group-section > .conversation-group-title { gap: 8px; padding: 4px 20px; }
-.agent-group-agent-row { --mark-rows: 1; align-items: center; }
+.agent-group-row { position: relative; }
+.agent-group-row > .agent-group-agent-row { --mark-rows: 1; align-items: center; padding-inline-end: 40px; }
+.agent-group-agent-row:disabled { cursor: default; }
 .agent-group-agent-trailing { display: inline-flex; align-items: center; gap: 8px; color: var(--text-3); font-size: 12px; }
-.agent-group-agent-trailing .conversation-family-fold { pointer-events: none; }
+.agent-group-row > .agent-group-toggle { position: absolute; inset-inline-end: 6px; top: 50%; transform: translateY(-50%); width: 28px; height: 28px; margin: 0; }
+.agent-group-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+@media (prefers-reduced-motion: reduce) { .agent-group-toggle svg { transition: none; } }
 .conversation-list .agent-group-chats { padding: 0 0 4px 12px; }
 .agent-group-empty { padding-inline-start: 24px; font-size: 12px; }
 /* A group's heading folds it; the chevron sits where the rows' icons do. */

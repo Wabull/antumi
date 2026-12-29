@@ -51,7 +51,7 @@ describe('Agent groups', () => {
   const later = group(90, 'Review 10')
   const earlier = group(91, 'Review 2')
   const profile = (id: number, name: string, groupId: string | null, archivedAt: number | null = null) => AgentProfile.parse({
-    id: key(id), name, groupId, archivedAt, agent: 'claude', createdAt: id, updatedAt: id
+    id: key(id), name, groupId, archivedAt, agent: 'claude', capability: 'develop', createdAt: id, updatedAt: id
   })
   const active = profile(81, 'Scout', later.id)
   const empty = profile(82, 'Echo', earlier.id)
@@ -73,9 +73,9 @@ describe('Agent groups', () => {
     tasks: { [task.id]: task }, agentGroups: [later, earlier],
     agentProfiles: Object.fromEntries([active, empty, ungrouped, retired].map((each) => [each.id, each]))
   }
-  const arranged = (view: Partial<ListView> = {}, updated = state, preferences = prefs({ pinnedAgentIds: [active.id] }), hits: MessageHits | null = null) => {
+  const arranged = (view: Partial<ListView> = {}, updated = state, preferences = prefs({ pinnedAgentIds: [active.id] }), hits: MessageHits | null = null, host: HostKey = HOST_A) => {
     setLocale('en')
-    return arrangePart({ state: updated, preferences, rows: listRows(updated, true), current: null, hits }, HOST_A, {
+    return arrangePart({ state: updated, preferences, rows: listRows(updated, true), current: null, hits }, host, {
       by: 'none', sort: 'created', kinds: 'all', showArchived: false, query: '', several: true, groupedByProfile: true, ...view
     })
   }
@@ -105,6 +105,39 @@ describe('Agent groups', () => {
     const hits: MessageHits = new Map([[otherChat.id, { conversationId: otherChat.id, snippet: 'Found this phrase' }]])
     expect(grouped(arranged({ query: 'phrase' }, state, prefs(), hits))).toEqual([['Review 10', [['Scout', [otherChat.id]]]]])
     expect(arranged({ query: 'past release' }).archived.map((item) => item.id)).toEqual([archive.id])
+  })
+
+  it('represents the saved Home once and keeps pinned side chats in Pinned', () => {
+    const home = chat(8, '/code/app', { title: 'Morning briefing', profile: active, pinnedAt: 8 })
+    const saved = { ...active, homeConversationId: home.id }
+    const updated: ListState = { ...state, conversations: { ...state.conversations, [home.id]: home }, agentProfiles: { ...state.agentProfiles, [active.id]: saved } }
+    const part = arranged({}, updated)
+    expect(part.agentGroups.flatMap((section) => section.items).find(({ profile }) => profile.id === active.id)?.home).toEqual(home)
+    expect(grouped(part)).toEqual(grouped(arranged()))
+    expect(part.groups.map(({ key, items }) => [key, items.map((item) => item.id)])).toEqual([
+      ['pinned', [pinned.id]], ['all', [retiredChat.id, orphan.id]]
+    ])
+    expect(grouped(arranged({ query: 'briefing' }, updated))).toEqual([['Review 10', [['Scout', []]]]])
+    const hits: MessageHits = new Map([[home.id, { conversationId: home.id, snippet: 'Status from Home' }]])
+    expect(grouped(arranged({ query: 'status from' }, updated, prefs(), hits))).toEqual([['Review 10', [['Scout', []]]]])
+    expect(grouped(arranged({ kinds: 'tasks' }, updated))).toEqual([['Review 10', [['Scout', [task.id]]]]])
+    expect(grouped(arranged({ kinds: 'discussions' }, updated))).toEqual([])
+  })
+
+  it('counts from zero with Home alone and resolves the same profile on each host independently', () => {
+    const homeA = chat(8, '/a', { profile: active })
+    const homeB = chat(9, '/b', { profile: active })
+    const on = (home: Conversation, conversations: Conversation[]): ListState => ({
+      ...stateOf(conversations), agentProfiles: { [active.id]: { ...active, homeConversationId: home.id } }
+    })
+    const [local] = arranged({}, on(homeA, [homeA])).agentGroups.flatMap((section) => section.items)
+    const [remote] = arranged({}, on(homeB, [homeB, otherChat]), prefs(), null, HOST_B).agentGroups.flatMap((section) => section.items)
+    expect(local).toMatchObject({ home: { id: homeA.id }, items: [] })
+    expect(remote?.home?.id).toBe(homeB.id)
+    expect(remote?.items.map((item) => item.id)).toEqual([otherChat.id])
+    const [missing] = arranged({}, on(homeB, [homeA]), prefs(), null, HOST_B).agentGroups.flatMap((section) => section.items)
+    expect(missing?.home).toBeNull()
+    expect(missing?.items.map((item) => item.id)).toEqual([homeA.id])
   })
 
   it('uses current membership even when the chats have an older profile snapshot', () => {

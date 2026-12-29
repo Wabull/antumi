@@ -4758,10 +4758,14 @@
     "alsoCleanTheirWorktrees": "Also clean their {count} {count, plural, one {worktree} other {worktrees}}"
   },
   "ConversationList": {
+    "view": "View",
     "chatListView": "Chat list",
     "agentGroupsView": "Agent groups",
     "agentCount": "{count, plural, one {# agent} other {# agents}}",
-    "agentChatCount": "{count, plural, one {# chat} other {# chats}}",
+    "openAgentHome": "Open Home for {name}",
+    "agentSideChats": "Side chats for {name}",
+    "agentChatCount": "{count, plural, one {# side chat} other {# side chats}}",
+    "startSideChat": "Start a side chat",
     "agentChatsEmpty": "No chats to show",
     "teamApproval": "Needs approval",
     "teamReply": "Needs reply",

@@ -4439,10 +4439,14 @@ export interface MessageValues {
   "ConversationActions.archiveConversations": { count: number | string }
   "ConversationActions.deleteConversations": { count: number | string }
   "ConversationActions.alsoCleanTheirWorktrees": { count: number | string }
+  "ConversationList.view": NoValues
   "ConversationList.chatListView": NoValues
   "ConversationList.agentGroupsView": NoValues
   "ConversationList.agentCount": { count: number }
+  "ConversationList.openAgentHome": { name: unknown }
+  "ConversationList.agentSideChats": { name: unknown }
   "ConversationList.agentChatCount": { count: number }
+  "ConversationList.startSideChat": NoValues
   "ConversationList.agentChatsEmpty": NoValues
   "ConversationList.teamApproval": NoValues
   "ConversationList.teamReply": NoValues

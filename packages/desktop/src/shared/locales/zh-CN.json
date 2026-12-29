@@ -4758,10 +4758,14 @@
     "alsoCleanTheirWorktrees": "同时清理它们的 {count} 个 worktree"
   },
   "ConversationList": {
+    "view": "视图",
     "chatListView": "会话列表",
     "agentGroupsView": "智能体分组",
     "agentCount": "{count} 个智能体",
-    "agentChatCount": "{count} 条会话",
+    "openAgentHome": "打开{name}的主页会话",
+    "agentSideChats": "{name}的其他会话",
+    "agentChatCount": "{count} 条其他会话",
+    "startSideChat": "新建其他会话",
     "agentChatsEmpty": "没有可显示的会话",
     "teamApproval": "等你审批",
     "teamReply": "等你回复",

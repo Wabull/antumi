@@ -1,6 +1,6 @@
 import type { HostKey } from '../../../shared/backend-location'
 import { getLanguage, localized, t, tr, useLocale } from '../i18n'
-import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { shallow } from 'zustand/shallow'
 import { ConversationSort, type Conversation, type ItemOrigin, type LineageNode, type OriginKind } from '@antumi/protocol'
 import { markConversationsRead, openBeside, perform, selectConversation, selectTask, useCore, useSplitPanes } from '../core-store'
@@ -29,7 +29,7 @@ import { endConversationDrag, startConversationDrag } from '../conversation-drag
 import { moveSidebarItem, type OrderPlace, moveSidebarRowToProject, PINNED_PROJECT_ORDER_SCOPE, PROJECT_ORDER_SCOPE, sidebarChildScope, sidebarGroupOrderKey, sidebarGroupRowScope, sidebarKeyboardMove, unsavedGroups, useSidebarOrderDrag, useSidebarProjectDrag, type ProjectDragSource, type ProjectOrderScope, type ProjectPlacement } from '../sidebar-order'
 import { hasPrimaryModifier } from '../shortcut-keys'
 import { setHostPreference, useHostPreferences, type HostPreferences } from '../host-preferences'
-import { CONVERSATION_DENSITIES, CONVERSATION_GROUPS, CONVERSATION_KINDS, CONVERSATION_SORTS, setPreference, usePreferences, type Preferences } from '../preferences'
+import { CONVERSATION_DENSITIES, CONVERSATION_GROUPS, CONVERSATION_KINDS, CONVERSATION_SORTS, CONVERSATION_VIEWS, setPreference, usePreferences, type Preferences } from '../preferences'
 import { archiveConversations, beginHandoff, ConversationContextMenu, deleteConversations, newConversation, newConversationInProject } from './ConversationActions'
 import { ConversationListRow, sortableProps, type RowActions } from './ConversationListRow'
 import { ConversationAgentGroups } from './ConversationAgentGroups'
@@ -47,7 +47,6 @@ import { AgentIcon, ArchiveIcon, ChatIcon, CheckIcon, ChevronDownIcon, CloseIcon
 import { ProjectIcon } from './ProjectIcon'
 import { defaultProjectColor, PROJECT_COLORS, projectColorKey, setProjectColor } from '../project-colors'
 import { SidebarSearchField, SidebarSearchToggle } from './SidebarSearch'
-import { Segmented } from './SettingsControls'
 import { placesName } from '../project-names'
 import { assignProjectMarks } from '../project-marks'
 import { FILE_MANAGER } from '../file-actions'
@@ -56,11 +55,13 @@ import { ProjectConfigDialog } from './ProjectConfigDialog'
 import { ProjectEditDialog } from './ProjectEditDialog'
 
 type GroupBy = Preferences['conversationGroup']
+type View = Preferences['conversationView']
 type SortBy = Preferences['conversationSort']
 type Density = Preferences['conversationDensity']
 type Kinds = Preferences['conversationKinds']
 
 const GROUP_LABEL: Record<GroupBy, string> = localized(() => ({ none: t('ConversationList.noGrouping'), project: t('ChatMentionMenu.project'), agent: t('ConversationList.agent'), status: t('ConversationList.runStatus'), month: t('ConversationList.month'), host: t('HostMark.computer') }))
+const VIEW_LABEL: Record<View, string> = localized(() => ({ list: t('ConversationList.chatListView'), agentGroups: t('ConversationList.agentGroupsView') }))
 const SORT_LABEL: Record<SortBy, string> = localized(() => ({ recent: t('ConversationList.recentActivity'), created: t('ConversationList.created'), title: t('ConversationList.title'), manual: t('ConversationList.manualOrder') }))
 const DENSITY_LABEL: Record<Density, string> = localized(() => ({ comfortable: t('ConversationList.comfortable'), compact: t('ConversationList.compact') }))
 const KINDS_LABEL: Record<Kinds, string> = localized(() => ({ all: t('ConversationList.kindsAll'), conversations: t('ConversationList.kindsConversations'), discussions: t('ConversationList.kindsDiscussions'), tasks: t('ConversationList.kindsTasks') }))
@@ -250,15 +251,29 @@ function AutoArchiveLink({ separated, onClose }: { separated: boolean; onClose: 
 // kinds: what the list can be kept to, beyond all; the submenu goes when there is only one kind.
 // hosts: the computers it shows, chosen and grouped by where there are several.
 function ViewMenu({ at, trigger, archived, kinds, hosts, groupBy, onClose }: ViewMenuProps & { archived: number; kinds: readonly Kinds[]; hosts: ShownHosts; groupBy: GroupBy | null }) {
+  const view = usePreferences((p) => p.conversationView)
   const shownKinds = usePreferences((p) => p.conversationKinds)
   const sortBy = usePreferences((p) => p.conversationSort)
   const activityFirst = usePreferences((p) => p.conversationActivityFirst)
   const showArchived = usePreferences((p) => p.showArchivedConversations)
   const density = usePreferences((p) => p.conversationDensity)
-  const [open, setOpen] = useState<'kinds' | 'host' | 'group' | 'sort' | 'density' | null>(null)
+  const [open, setOpen] = useState<'view' | 'kinds' | 'host' | 'group' | 'sort' | 'density' | null>(null)
   const closeSubmenu = () => setOpen(null)
   return (
     <ContextMenu at={at} align="end" trigger={trigger} label={t('ConversationList.groupAndSortConversations')} onClose={onClose}>
+      <MenuSubmenu label={t('ConversationList.view')} value={VIEW_LABEL[view]} open={open === 'view'} onOpen={() => setOpen('view')} onClose={closeSubmenu}>
+        {CONVERSATION_VIEWS.map((value) => (
+          <MenuRadioItem
+            key={value}
+            label={VIEW_LABEL[value]}
+            checked={value === view}
+            onSelect={() => {
+              setPreference('conversationView', value)
+              onClose()
+            }}
+          />
+        ))}
+      </MenuSubmenu>
       {kinds.length > 2 && (
         <MenuSubmenu label={t('ConversationList.show')} value={KINDS_LABEL[shownKinds]} open={open === 'kinds'} onOpen={() => setOpen('kinds')} onClose={closeSubmenu}>
           {kinds.map((value) => (
@@ -473,7 +488,6 @@ export const ConversationList = memo(function ConversationList() {
   const selectedTask = useWindow((s) => s.selectedId)
   const section = useWindow((s) => s.section)
   const panes = useSplitPanes()
-  const viewLabelId = useId()
   const viewMode = usePreferences((p) => p.conversationView)
   const groupedByProfile = viewMode === 'agentGroups'
   const savedGroup = usePreferences((p) => p.conversationGroup)
@@ -796,7 +810,7 @@ export const ConversationList = memo(function ConversationList() {
       <header className="task-list-header">
         <h2 className="sidebar-section-title">
           <span className="sidebar-section-icon"><ChatIcon /></span>
-          <span id={viewLabelId}>{t('sidebar.conversations')}</span>
+          <span>{t('sidebar.conversations')}</span>
           <span className="count" title={groupedByProfile ? t('ConversationList.agentCount', { count }) : undefined}>{count}</span>
         </h2>
         <SidebarSearchToggle
@@ -809,12 +823,6 @@ export const ConversationList = memo(function ConversationList() {
         </ViewMenuButton>
         <button type="button" className="icon-button task-list-add sidebar-add" aria-label={t('ConversationList.newConversation')} data-tour-target="new-conversation" onClick={() => newConversation(hostForNew())}><PlusIcon /></button>
       </header>
-      <div className="conversation-list-view">
-        <Segmented<Preferences['conversationView']> labelId={viewLabelId} value={viewMode} options={[
-          { value: 'list', label: t('ConversationList.chatListView') },
-          { value: 'agentGroups', label: t('ConversationList.agentGroupsView') }
-        ]} onChange={(value) => setPreference('conversationView', value)} />
-      </div>
       {query !== null && (
         <SidebarSearchField label={t('ConversationList.searchConversations')} placeholder={t('ConversationList.titleProjectNameOrChatContent')} query={query} onChange={setQuery} />
       )}
