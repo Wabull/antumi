@@ -4948,6 +4948,21 @@
     "youShareTheProjectDirectoryUncommittedChangesMay": "项目目录和你共用，未提交的改动里也可能有你自己的。",
     "conversationInspector": "会话检查器"
   },
+  "ConversationTeams": {
+    "taskCount": "{count, plural, other {# 项任务}}",
+    "noMatch": "没有匹配的团队",
+    "noTeams": "显示的电脑上没有团队",
+    "noTasks": "没有进行中的团队任务",
+    "savedRoster": "已保存的成员",
+    "savedMember": "已保存",
+    "runOnly": "仅本次运行",
+    "runRoster": "本次运行的成员",
+    "leadChat": "队长会话",
+    "assignmentChat": "分工会话",
+    "noChat": "没有关联会话",
+    "noAssignments": "没有分工",
+    "otherChats": "其他会话"
+  },
   "ConversationPeek": {
     "details": "会话详情",
     "agent": "Agent",

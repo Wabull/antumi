@@ -4948,6 +4948,21 @@
     "youShareTheProjectDirectoryUncommittedChangesMay": "Você compartilha o diretório do projeto. As alterações não confirmadas podem incluir seu próprio trabalho.",
     "conversationInspector": "Inspetor de conversa"
   },
+  "ConversationTeams": {
+    "taskCount": "{count, plural, one {# tarefa} other {# tarefas}}",
+    "noMatch": "Nenhuma equipe encontrada",
+    "noTeams": "Nenhuma equipe nos computadores exibidos",
+    "noTasks": "Nenhuma tarefa de equipe ativa",
+    "savedRoster": "Membros salvos",
+    "savedMember": "Salvo",
+    "runOnly": "Só nesta execução",
+    "runRoster": "Membros da execução",
+    "leadChat": "Conversa da liderança",
+    "assignmentChat": "Conversa da atribuição",
+    "noChat": "Sem conversa vinculada",
+    "noAssignments": "Sem atribuições",
+    "otherChats": "Outras conversas"
+  },
   "ConversationPeek": {
     "details": "Detalhes da conversa",
     "agent": "Agent",

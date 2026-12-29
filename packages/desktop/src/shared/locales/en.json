@@ -4948,6 +4948,21 @@
     "youShareTheProjectDirectoryUncommittedChangesMay": "You share the project directory. Uncommitted changes may include your own work.",
     "conversationInspector": "Conversation inspector"
   },
+  "ConversationTeams": {
+    "taskCount": "{count, plural, one {# task} other {# tasks}}",
+    "noMatch": "No matching teams",
+    "noTeams": "No teams on the shown computers",
+    "noTasks": "No active team tasks",
+    "savedRoster": "Saved roster",
+    "savedMember": "Saved",
+    "runOnly": "Run only",
+    "runRoster": "Run roster",
+    "leadChat": "Lead chat",
+    "assignmentChat": "Assignment chat",
+    "noChat": "No linked chat",
+    "noAssignments": "No assignments",
+    "otherChats": "Other chats"
+  },
   "ConversationPeek": {
     "details": "Conversation details",
     "agent": "Agent",

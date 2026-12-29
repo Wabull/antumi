@@ -3,8 +3,9 @@ import type { HostKey } from '../../shared/backend-location'
 import { agentHome } from './agent-home'
 import { attentionSummaryMode } from './attention-summaries'
 import { agentGroupRowScope, arrangeAgentGroups, type AgentGroupSection } from './conversation-agent-groups'
-import { arrangeItems, compareGroups, compareItems, conversationItem, discussionItem, groupPriority, itemArchived, itemConversation, itemFamilies, itemMatches, itemPriorities, itemShown, mergePriorities, taskItem, type ItemGroup, type ItemPriorities, type ListItem, type OpenTodos } from './conversation-list-items'
+import { arrangeItems, compareGroups, compareItems, conversationItem, discussionItem, groupPriority, itemArchived, itemConversation, itemFamilies, itemMatches, itemPinned, itemPriorities, itemShown, mergePriorities, taskItem, type ItemGroup, type ItemPriorities, type ListItem, type OpenTodos } from './conversation-list-items'
 import { listCandidate, pinnedAgentFamilies, pinnedAgentRows, visibleItems } from './conversation-list-lineage'
+import { isCurrentTeamRun, sidebarTeams, type SidebarTeam } from './conversation-teams'
 import { hostName } from './host-links'
 import type { HostPreferences } from './host-preferences'
 import type { CoreState } from './host-store'
@@ -32,6 +33,7 @@ export type ListState = {
   discussions: Readonly<Record<string, Discussion>>
   tasks: Readonly<Record<string, Task>>
   squadRuns: Readonly<Record<string, SquadRun>>
+  squads?: CoreState['squads']
   pullRequests: Readonly<Record<string, readonly PullRequestLink[]>>
   agentProfiles: Readonly<Record<string, AgentProfile>>
   agentGroups: CoreState['agentGroups']
@@ -39,9 +41,9 @@ export type ListState = {
   complete: boolean
 }
 
-export const listState = (s: CoreState): ListState => ({
+export const listState = (s: CoreState, withTeams = false): ListState => ({
   conversations: s.conversations, discussions: s.discussions, tasks: s.tasks, squadRuns: s.squadRuns, pullRequests: s.pullRequests, agentProfiles: s.agentProfiles,
-  agentGroups: s.agentGroups, rpc: s.rpc, complete: s.attentionSummaryMode === 'complete'
+  agentGroups: s.agentGroups, rpc: s.rpc, complete: s.attentionSummaryMode === 'complete', ...(withTeams && { squads: s.squads })
 })
 
 export type ListPreferences = Pick<HostPreferences, 'pinnedAgentIds' | 'pinnedProjects' | 'conversationSidebarOrder' | 'projectNames'>
@@ -54,7 +56,7 @@ export function listFeatures({ rpc, complete }: ListState, several: boolean): { 
   return { discussions: has('discussions'), tasks: rpc ? attentionSummaryMode(rpc) === 'complete' : several && complete, profiles: has('agent-profiles'), homes: has('agent-home') }
 }
 
-export type ListRows = { items: ListItem[]; projects: string[] }
+export type ListRows = { items: ListItem[]; projects: string[]; latestRuns: ReadonlyMap<string, SquadRun> }
 
 // Every row a host may show, and its projects, oldest first: the first conversation in one stands for
 // when it was added.
@@ -75,11 +77,13 @@ export function listRows(state: ListState, several: boolean): ListRows {
     ...(offers.discussions ? Object.values(discussions).map(discussionItem) : []),
     ...(offers.tasks ? Object.values(tasks).flatMap((task) => {
       const conversation = task.conversationId ? conversations[task.conversationId] : undefined
-      return conversation ? [taskItem(task, conversation, teamStatus(task, latestRuns.get(task.id), conversations), pullOf(task.id, conversation))] : []
+      const run = latestRuns.get(task.id)
+      const sidebarRun = state.squads && run && !isCurrentTeamRun(task, run) ? undefined : run
+      return conversation ? [taskItem(task, conversation, teamStatus(task, sidebarRun, conversations), pullOf(task.id, conversation))] : []
     }) : [])
   ]
   const projects = new Set(Object.values(conversations).toSorted((a, b) => a.createdAt - b.createdAt).flatMap((conversation) => conversationProject(conversation) ?? []))
-  return { items, projects: [...projects] }
+  return { items, projects: [...projects], latestRuns }
 }
 
 // `current`: the open row, where it is on this host. `hits`: what this host answered to the search,
@@ -95,6 +99,7 @@ export type HostGroup = ItemGroup & { hosts: readonly HostKey[]; host?: HostKey;
 export type ListPart = {
   agents: AgentPart[]
   agentGroups: AgentGroupSection[]
+  teams: SidebarTeam[]
   discussions: Discussion[]
   groups: HostGroup[]
   scopes: ReadonlyMap<string, string[]>
@@ -106,6 +111,7 @@ export type ListPart = {
   // How many rows there are at all, those in the groups, and those put away.
   held: number
   grouped: number
+  teamTaskRows: number
   putAway: number
   archivedRows: number
 }
@@ -122,7 +128,8 @@ export function arrangePart({ state, preferences, rows, current, hits, openTodos
     .sort((a, b) => b.updatedAt - a.updatedAt) : []
   const needle = query.toLowerCase()
   const named = new Set(searching ? groupedProfiles.filter((profile) => profile.name.toLowerCase().includes(needle)).map((profile) => profile.id) : [])
-  const found = (item: ListItem) => itemMatches(item, query) || named.has(itemAgent(item) ?? '') || hits?.get(itemConversation(item)?.id ?? '')?.snippet !== undefined
+  const messageMatch = (item: ListItem) => hits?.get(itemConversation(item)?.id ?? '')?.snippet !== undefined
+  const found = (item: ListItem) => itemMatches(item, query) || named.has(itemAgent(item) ?? '') || messageMatch(item)
   // Pinned agents head the list, each with all that runs as it; the groups hold the rest.
   const profiles = offers.profiles && !groupedByProfile ? pinnedAgents(preferences.pinnedAgentIds, state.agentProfiles) : []
   const homes = new Map(profiles.flatMap((profile) => {
@@ -141,7 +148,10 @@ export function arrangePart({ state, preferences, rows, current, hits, openTodos
     kinds, sort, match, named, priorities, order: manual ? preferences.conversationSidebarOrder.rows : null,
     homeConversations: offers.homes ? state.conversations : null
   }) : { sections: [], rest: all }
-  const visible = visibleItems(grouped.rest, { by, selected: current, match })
+  const teams = state.squads && (kinds === 'all' || kinds === 'tasks') ? sidebarTeams({ ...state, squads: state.squads }, rows.latestRuns, query, sort) : []
+  const teamTasks = new Set(teams.flatMap(({ tasks }) => tasks.filter(({ lead, primaryChatId }) => lead?.chat?.id === primaryChatId).map(({ id }) => id)))
+  const allVisible = visibleItems(grouped.rest, { by, selected: current, match })
+  const visible = teamTasks.size ? allVisible.filter((item) => item.kind !== 'task' || itemPinned(item) || !teamTasks.has(item.id) || (searching && messageMatch(item))) : allVisible
   const arrangedGroups = arrangeItems(visible, by === 'host' ? 'none' : by, sort, { flat: searching, pinnedProjects: preferences.pinnedProjects, priorities })
   const mapped = arrangedGroups.map((group): HostGroup => by === 'host' && group.key === 'all'
     ? { ...group, key: `host:${host}`, label: hostName(host), hosts: [host], host }
@@ -157,6 +167,7 @@ export function arrangePart({ state, preferences, rows, current, hits, openTodos
       return { profile: entry.profile, items, host, home: homes.get(entry.profile.id) ?? null, families: pinnedAgentFamilies(items, { sort, searching, priorities }) }
     }),
     agentGroups: grouped.sections,
+    teams,
     discussions: pinned.discussions,
     groups,
     scopes,
@@ -165,6 +176,7 @@ export function arrangePart({ state, preferences, rows, current, hits, openTodos
     ...(priorities ? { priorities } : {}),
     held: free.length,
     grouped: visible.length,
+    teamTaskRows: allVisible.length - visible.length,
     putAway: archivedAll.length,
     archivedRows: free.filter(itemArchived).length
   }

@@ -22,7 +22,7 @@ export const MIN_FILE_TREE_WIDTH = 120
 export const MAX_FILE_TREE_WIDTH = 600
 export const DEFAULT_FILE_TREE_WIDTH = 220
 export const CONVERSATION_GROUPS = ['none', 'project', 'agent', 'status', 'month', 'host'] as const
-export const CONVERSATION_VIEWS = ['list', 'agentGroups'] as const
+export const CONVERSATION_VIEWS = ['list', 'agentGroups', 'teams'] as const
 export const CONVERSATION_SORTS = ['recent', 'created', 'title', 'manual'] as const
 export const CONVERSATION_DENSITIES = ['comfortable', 'compact'] as const
 // auto: the project's own icon, else its letters; folder: the folder in its colour, as before letters.

@@ -33,6 +33,7 @@ import { CONVERSATION_DENSITIES, CONVERSATION_GROUPS, CONVERSATION_KINDS, CONVER
 import { archiveConversations, beginHandoff, ConversationContextMenu, deleteConversations, newConversation, newConversationInProject } from './ConversationActions'
 import { ConversationListRow, sortableProps, type RowActions } from './ConversationListRow'
 import { ConversationAgentGroups } from './ConversationAgentGroups'
+import { ConversationTeams } from './ConversationTeams'
 import { PinnedAgentSection } from './PinnedAgentSection'
 import { PinnedDiscussionSection } from './PinnedDiscussionSection'
 import { ConversationGroupActivity } from './ConversationGroupActivity'
@@ -61,7 +62,7 @@ type Density = Preferences['conversationDensity']
 type Kinds = Preferences['conversationKinds']
 
 const GROUP_LABEL: Record<GroupBy, string> = localized(() => ({ none: t('ConversationList.noGrouping'), project: t('ChatMentionMenu.project'), agent: t('ConversationList.agent'), status: t('ConversationList.runStatus'), month: t('ConversationList.month'), host: t('HostMark.computer') }))
-const VIEW_LABEL: Record<View, string> = localized(() => ({ list: t('ConversationList.chatListView'), agentGroups: t('ConversationList.agentGroupsView') }))
+const VIEW_LABEL: Record<View, string> = localized(() => ({ list: t('ConversationList.chatListView'), agentGroups: t('ConversationList.agentGroupsView'), teams: t('TeamCalls.title') }))
 const SORT_LABEL: Record<SortBy, string> = localized(() => ({ recent: t('ConversationList.recentActivity'), created: t('ConversationList.created'), title: t('ConversationList.title'), manual: t('ConversationList.manualOrder') }))
 const DENSITY_LABEL: Record<Density, string> = localized(() => ({ comfortable: t('ConversationList.comfortable'), compact: t('ConversationList.compact') }))
 const KINDS_LABEL: Record<Kinds, string> = localized(() => ({ all: t('ConversationList.kindsAll'), conversations: t('ConversationList.kindsConversations'), discussions: t('ConversationList.kindsDiscussions'), tasks: t('ConversationList.kindsTasks') }))
@@ -490,6 +491,8 @@ export const ConversationList = memo(function ConversationList() {
   const panes = useSplitPanes()
   const viewMode = usePreferences((p) => p.conversationView)
   const groupedByProfile = viewMode === 'agentGroups'
+  const groupedByTeam = viewMode === 'teams'
+  const selectedMemberChat = useWindow((s) => groupedByTeam ? s.taskMemberConversationId : null)
   const savedGroup = usePreferences((p) => p.conversationGroup)
   const groupBy = groupedByProfile ? 'none' : savedGroup === 'host' && !several ? 'project' : savedGroup
   const savedSort = usePreferences((p) => p.conversationSort)
@@ -500,7 +503,8 @@ export const ConversationList = memo(function ConversationList() {
   const hostFilter = useShownHosts('conversationHiddenHosts')
   const showArchived = usePreferences((p) => p.showArchivedConversations)
   const density = usePreferences((p) => p.conversationDensity)
-  const everyHost = useHosts(listState, shallow)
+  const selectListState = useCallback((state: Parameters<typeof listState>[0]) => listState(state, groupedByTeam), [groupedByTeam])
+  const everyHost = useHosts(selectListState, shallow)
   const states = useKept(hostFilter.narrowed ? everyHost.filter(({ host }) => hostFilter.shown.includes(host)) : everyHost, Object.is)
   const stateOf = (host: HostKey) => states.find((each) => each.host === host)?.value
   const onlyHost = hostFilter.shown.length === 1 ? hostFilter.shown[0] : undefined
@@ -513,6 +517,7 @@ export const ConversationList = memo(function ConversationList() {
   const offers = states.map(({ value }) => listFeatures(value, several))
   const kindChoices: readonly Kinds[] = CONVERSATION_KINDS.filter((kind) => (kind !== 'discussions' || offers.some((each) => each.discussions)) && (kind !== 'tasks' || offers.some((each) => each.tasks)))
   const kinds = kindChoices.includes(savedKinds) ? savedKinds : 'all'
+  const showTeams = groupedByTeam && (kinds === 'all' || kinds === 'tasks')
 
   const rows = useWorkedOut(states, [several, getLanguage()], (state) => listRows(state, several))
   useEffect(() => { for (const { host, value } of rows) if (value.projects.length > 0) assignProjectMarks(host, value.projects) }, [rows])
@@ -544,6 +549,7 @@ export const ConversationList = memo(function ConversationList() {
   const partOf = (host: HostKey) => eachPart.find((each) => each.host === host)?.value
   const agents = useMemo(() => eachPart.flatMap(({ value }) => value.agents), [eachPart])
   const agentSections = useMemo(() => eachPart.flatMap(({ host, value }) => value.agentGroups.map((group) => ({ ...group, host }))), [eachPart])
+  const teams = useMemo(() => eachPart.flatMap(({ host, value }) => value.teams.map((team) => ({ ...team, host }))), [eachPart])
   const profileCount = agentSections.reduce((total, group) => total + group.items.length, 0)
   const discussions = useMemo(
     () => inOrder(eachPart.map(({ value }) => value.discussions.map(discussionItem)), compareItems(sortBy, mergePriorities(eachPart.map(({ value }) => value.priorities)))).flatMap((item) => item.kind === 'discussion' ? [item.discussion] : []),
@@ -553,7 +559,7 @@ export const ConversationList = memo(function ConversationList() {
   const archived = useMemo(() => eachPart.flatMap(({ value }) => value.archived), [eachPart])
   const sum = (count: (part: ListPart) => number) => parts.reduce((total, part) => total + count(part), 0)
   const visibleCount = sum((part) => part.grouped)
-  const sectioned = agents.length > 0 || discussions.length > 0 || profileCount > 0
+  const sectioned = agents.length > 0 || discussions.length > 0 || profileCount > 0 || showTeams
   const manual = savedSort === 'manual' && !searching
   const itemById = (id: string): ListItem | undefined => {
     for (const { value } of rows) {
@@ -803,7 +809,7 @@ export const ConversationList = memo(function ConversationList() {
     const host = hostOf(family.item.id)
     return host && row(host, family.item, { heading: 'none', markOf: rowMark, origin: family.origin, ...byHand(group, host) })
   })}</ul>
-  const count = groupedByProfile ? profileCount : rowCount
+  const count = groupedByProfile ? profileCount : rowCount + sum((part) => part.teamTaskRows)
 
   return (
     <nav ref={sidebar} className="conversation-list" data-density={density} aria-label={t('ConversationList.conversations')}>
@@ -843,6 +849,11 @@ export const ConversationList = memo(function ConversationList() {
         // The agent's own row says which computer for all under it.
         rows={(entry) => entry.families.flatMap((family) => familyRows(entry.host, family, { heading: 'none', markOf: () => null, underAgent: true }))} />
       <PinnedDiscussionSection discussions={discussions} searching={searching} current={section === 'discussions' ? selectedDiscussion : null} now={now} markOf={rowMark} interrupted={interruptedHost} tree={!groupedByProfile} />
+      {showTeams && <>
+        <ConversationTeams teams={teams} current={section === 'tasks' ? selectedTask : null} memberChat={selectedMemberChat}
+          searching={searching} markOf={rowMark} interrupted={interruptedHost} />
+        {(visibleCount > 0 || archived.length > 0) && <h3 className="conversation-group-title">{t('ConversationTeams.otherChats')}</h3>}
+      </>}
       {sum((part) => part.held) === 0 || (!searching && visibleCount === 0 && sum((part) => part.putAway) === 0) ? sectioned ? null : <p className="task-list-empty">{kinds === 'discussions' ? t('ConversationList.noGroupChatsYet') : kinds === 'tasks' ? t('ConversationList.noStartedTasksYet') : t('ConversationList.noConversationsYetClickAtTheTopRight')}</p> :
         visibleCount === 0 && archived.length === 0 ? sectioned ? null : messageHits.settled && <p className="task-list-empty">{tr('ConversationList.noConversationsMatch', { needle: needle })}</p> :
         groups.filter((group) => !groupedByProfile || group.label !== null).map((group) => {
