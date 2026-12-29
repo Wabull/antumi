@@ -118,6 +118,8 @@ Entries from top to bottom:
 | Chats | The list of every chat: search, group and sort, new; pinned group chats and agents' home conversations are on top |
 | Market | At the bottom of the sidebar. Browse plugins, manage skills and connect MCP servers. Click the entry again to return. |
 
+Choose **Chats → Group and sort → View → Teams** to see your saved teams. Select a lead’s row to open their Home, even when the team has no active tasks. If the lead has never opened Home, selecting the row opens it for the first time on their connected host. Use the separate chevron to reveal active tasks, including tasks waiting for approval or acceptance. Select a linked worker to open their exact task session.
+
 ### The status bar at the bottom
 
 - Left: Settings (gear), Help (question mark; its menu has **User guide**, **Feature tour**, **Check your setup**, **Ask AI about Antumi**), and “N updates available”.

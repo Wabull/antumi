@@ -1,17 +1,17 @@
-import { squadWorkActive, type AgentProfile, type Conversation, type Squad, type SquadMember, type SquadRun, type SquadWork, type Task } from '@antumi/protocol'
+import { forChannels, homeFollows, squadWorkActive, type AgentProfile, type Conversation, type Squad, type SquadMember, type SquadRun, type SquadWork, type Task } from '@antumi/protocol'
 import type { HostKey } from '../../shared/backend-location'
-import { agentHome } from './agent-home'
+import { agentHome, openAgentHome } from './agent-home'
 import { conversationItem, itemMatches, taskItem } from './conversation-list-items'
 import type { CoreState } from './host-store'
 import { coreOf, hostOf } from './hosts'
 import { getLanguage } from './i18n'
 import type { MessageHits } from './message-hits'
 import { orderedWorks } from './squad-progress'
-import { latestSquadRun } from './work-activity'
+import { latestSquadRun, teamStatus } from './work-activity'
 
 type TeamAssignment = { work: SquadWork; member: SquadMember; chat: Conversation | null }
 export type TeamTask = { id: string; runId: string; chat: Conversation; assignments: TeamAssignment[] }
-export type SidebarTeam = { squad: Squad; home: Conversation | null; tasks: TeamTask[] }
+export type SidebarTeam = { squad: Squad; home: Conversation | null; firstHome: AgentProfile | null; tasks: TeamTask[] }
 type Conversations = Readonly<Record<string, Conversation>>
 type TeamState = {
   squads: Readonly<Record<string, Squad>>
@@ -19,6 +19,7 @@ type TeamState = {
   conversations: Conversations
   agentProfiles: Readonly<Record<string, AgentProfile>>
   rpc: CoreState['rpc']
+  connection?: CoreState['connection']
 }
 const NO_RUNS: Readonly<Record<string, SquadRun>> = {}
 
@@ -34,31 +35,69 @@ export function isCurrentTeamRun(task: Task, run: SquadRun): boolean {
   return task.status === 'review' ? run.state === 'review' : task.status === 'running' && (run.state === 'running' || run.state === 'paused')
 }
 
-function leadHome(state: TeamState, squad: Squad): Conversation | null {
+function savedLead(state: TeamState, squad: Squad | undefined): AgentProfile | undefined {
+  if (squad?.archivedAt !== null) return
   const lead = squad.members.find(({ id }) => id === squad.leaderId)
   const profile = lead?.profileId ? state.agentProfiles[lead.profileId] : undefined
+  if (profile && profile.id === lead?.profileId && profile.archivedAt === null && !forChannels(profile)) return profile
+}
+
+function homeMatchesLead(home: Conversation, profile: AgentProfile): boolean {
+  return !home.taskId && !home.squadRunId && (!home.profile || home.profile.id === profile.id)
+}
+
+function leadHome(state: TeamState, profile: AgentProfile | undefined): Conversation | null {
   if (!profile || (state.rpc && !state.rpc.features.includes('agent-home'))) return null
   const home = agentHome(profile, state.conversations)
-  return home && !home.taskId && !home.squadRunId && (!home.profile || home.profile.id === profile.id) ? home : null
+  return home && homeMatchesLead(home, profile) ? home : null
+}
+
+function connectedHome(state: TeamState): boolean {
+  return state.connection === 'connected' && state.rpc?.features.includes('agent-home') === true
 }
 
 export function teamHomeOnHost(host: HostKey, squadId: string, chatId: string): boolean {
   if (hostOf(squadId) !== host || hostOf(chatId) !== host) return false
   const state = coreOf(host).getState()
-  const squad = state.squads[squadId]
-  return squad?.archivedAt === null && leadHome(state, squad)?.id === chatId
+  return leadHome(state, savedLead(state, state.squads[squadId]))?.id === chatId
+}
+
+export async function openTeamHome(host: HostKey, squadId: string, profileId: string): Promise<string | null> {
+  if (hostOf(squadId) !== host) return null
+  const core = coreOf(host)
+  const state = core.getState()
+  const lead = savedLead(state, state.squads[squadId])
+  if (lead?.id !== profileId || lead.homeConversationId != null || !connectedHome(state)) return null
+  return openAgentHome(host, profileId, undefined, (home) => {
+    const current = core.getState()
+    const lead = savedLead(current, current.squads[squadId])
+    if (current.rpc !== state.rpc || !connectedHome(current) || hostOf(squadId) !== host || lead?.id !== profileId) return false
+    if (lead.homeConversationId != null && lead.homeConversationId !== home.id) return false
+    // Check ownership before storing the reply, since an earlier host can displace a later host's ID.
+    const owner = hostOf(home.id)
+    if (owner !== null && owner !== host) return false
+    const known = current.conversations[home.id]
+    return homeMatchesLead(home, lead) && (!known || (homeMatchesLead(known, lead) && homeFollows(known, lead)))
+  })
 }
 
 function taskChat(task: Task, run: SquadRun, conversations: Conversations): Conversation | undefined {
   if (!run.leaderConversationId || run.leaderConversationId !== task.conversationId) return
   const chat = conversations[run.leaderConversationId]
-  if (chat?.taskId === task.id && !chat.squadRunId) return chat
+  if (chat?.id === run.leaderConversationId && chat.taskId === task.id && !chat.squadRunId) return chat
 }
 
 function workChat(task: Task, run: SquadRun, work: SquadWork, conversations: Conversations): Conversation | null {
   if (!work.conversationId || work.conversationId === task.conversationId) return null
   const chat = conversations[work.conversationId]
-  return chat?.squadRunId === run.id && (chat.taskId == null || chat.taskId === task.id) ? chat : null
+  return chat?.id === work.conversationId && chat.squadRunId === run.id && (chat.taskId == null || chat.taskId === task.id) ? chat : null
+}
+
+export function sidebarTeamStatus(state: Pick<TeamState, 'conversations' | 'squads'>, task: Task, run: SquadRun | undefined) {
+  if (!run || !isCurrentTeamRun(task, run)) return
+  const { conversations, squads } = state
+  const leader = run.state !== 'paused' && squads[run.squad.id]?.archivedAt === null ? taskChat(task, run, conversations) : undefined
+  return teamStatus(task, run, conversations, { leader, assignments: assignments(task, run, leader ? conversations : {}) })
 }
 
 type TeamChatLink = { memberId: string; workId: string }
@@ -81,14 +120,18 @@ export function teamChatOnHost(host: HostKey, squadId: string, teamTask: Pick<Te
 export function sidebarTeams(state: TeamState, runs: ReadonlyMap<string, SquadRun>, query: string, sort: 'recent' | 'created' | 'title', hits: MessageHits | null = null): SidebarTeam[] {
   const teams = new Map<string, SidebarTeam>()
   for (const squad of Object.values(state.squads)) {
-    if (squad.archivedAt === null) teams.set(squad.id, { squad, home: leadHome(state, squad), tasks: [] })
+    if (squad.archivedAt !== null) continue
+    const lead = savedLead(state, squad)
+    const firstHome = lead && lead.homeConversationId == null && connectedHome(state) ? lead : null
+    teams.set(squad.id, { squad, home: leadHome(state, lead), firstHome, tasks: [] })
   }
   const { tasks, conversations } = state
   const needle = query.toLowerCase()
   const matches = (name: string | undefined) => !!name?.toLowerCase().includes(needle)
   const chatMatches = (chat: Conversation | null) => chat && (itemMatches(conversationItem(chat), query) || hits?.get(chat.id)?.snippet !== undefined)
-  const named = new Set(query ? [...teams.values()].filter(({ squad, home }) =>
-    matches(squad.name) || matches(squad.members.find(({ id }) => id === squad.leaderId)?.name) || chatMatches(home)).map(({ squad }) => squad.id) : [])
+  const named = new Set(query ? [...teams.values()].filter(({ squad, home, firstHome }) =>
+    matches(squad.name) || matches(firstHome?.name) || matches(squad.members.find(({ id }) => id === squad.leaderId)?.name)
+    || chatMatches(home)).map(({ squad }) => squad.id) : [])
   const ordered = [...runs.values()].sort((a, b) => sort === 'title'
     ? (tasks[a.taskId]?.title ?? '').localeCompare(tasks[b.taskId]?.title ?? '', getLanguage())
     : sort === 'created' ? b.createdAt - a.createdAt : b.updatedAt - a.updatedAt)

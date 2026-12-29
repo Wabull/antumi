@@ -5,7 +5,7 @@ import { attentionSummaryMode } from './attention-summaries'
 import { agentGroupRowScope, arrangeAgentGroups, type AgentGroupSection } from './conversation-agent-groups'
 import { arrangeItems, compareGroups, compareItems, conversationItem, discussionItem, groupPriority, itemArchived, itemConversation, itemFamilies, itemMatches, itemPriorities, itemShown, mergePriorities, taskItem, type ItemGroup, type ItemPriorities, type ListItem, type OpenTodos } from './conversation-list-items'
 import { listCandidate, pinnedAgentFamilies, pinnedAgentRows, visibleItems } from './conversation-list-lineage'
-import { confirmedTeamRuns, isCurrentTeamRun, sidebarTeams, type SidebarTeam } from './conversation-teams'
+import { confirmedTeamRuns, isCurrentTeamRun, sidebarTeams, sidebarTeamStatus, type SidebarTeam } from './conversation-teams'
 import { hostName } from './host-links'
 import type { HostPreferences } from './host-preferences'
 import type { CoreState } from './host-store'
@@ -38,13 +38,15 @@ export type ListState = {
   agentProfiles: Readonly<Record<string, AgentProfile>>
   agentGroups: CoreState['agentGroups']
   rpc: RpcConnection | null
+  connection?: CoreState['connection']
   complete: boolean
 }
 
 export const listState = (s: CoreState, withTeams = false): ListState => ({
   conversations: s.conversations, discussions: s.discussions, tasks: s.tasks, squadRuns: withTeams ? confirmedTeamRuns(s) : s.squadRuns,
   pullRequests: s.pullRequests, agentProfiles: s.agentProfiles,
-  agentGroups: s.agentGroups, rpc: s.rpc, complete: s.attentionSummaryMode === 'complete', ...(withTeams && { squads: s.squads })
+  agentGroups: s.agentGroups, rpc: s.rpc, complete: s.attentionSummaryMode === 'complete',
+  ...(withTeams && { squads: s.squads, connection: s.connection })
 })
 
 export type ListPreferences = Pick<HostPreferences, 'pinnedAgentIds' | 'pinnedProjects' | 'conversationSidebarOrder' | 'projectNames'>
@@ -78,9 +80,10 @@ export function listRows(state: ListState, several: boolean): ListRows {
     ...(offers.discussions ? Object.values(discussions).map(discussionItem) : []),
     ...(offers.tasks ? Object.values(tasks).flatMap((task) => {
       const conversation = task.conversationId ? conversations[task.conversationId] : undefined
+      if (!conversation) return []
       const run = latestRuns.get(task.id)
-      const sidebarRun = state.squads && run && !isCurrentTeamRun(task, run) ? undefined : run
-      return conversation ? [taskItem(task, conversation, teamStatus(task, sidebarRun, conversations), pullOf(task.id, conversation))] : []
+      const status = state.squads ? sidebarTeamStatus({ squads: state.squads, conversations }, task, run) : teamStatus(task, run, conversations)
+      return [taskItem(task, conversation, status, pullOf(task.id, conversation))]
     }) : [])
   ]
   const projects = new Set(Object.values(conversations).toSorted((a, b) => a.createdAt - b.createdAt).flatMap((conversation) => conversationProject(conversation) ?? []))

@@ -20,7 +20,7 @@ export function agentHome(profile: AgentProfile, conversations: Readonly<Record<
 type HomeMatch = { query: string; hit: ConversationSearchHit }
 
 // A message match belongs to the Home that was searched, even if the saved Home has since changed.
-export async function openAgentHome(host: HostKey, id: string, match?: HomeMatch): Promise<string | null> {
+export async function openAgentHome(host: HostKey, id: string, match?: HomeMatch, canShow?: (home: Conversation) => boolean): Promise<string | null> {
   const core = coreOf(host)
   const state = core.getState()
   const profile = state.agentProfiles[id]
@@ -29,7 +29,7 @@ export async function openAgentHome(host: HostKey, id: string, match?: HomeMatch
   if (known) return selectHome(host, known.id, match)
   if (match) return null
   const home = await perform(host, (rpc) => rpc.call('agentProfiles.openHome', { id }))
-  return home && coreOf(host) === core ? show(host, id, home) : null
+  return home && coreOf(host) === core && (!canShow || canShow(home)) ? show(host, id, home) : null
 }
 
 // Puts the one it has away and opens another, once the user says so: what was said there is no

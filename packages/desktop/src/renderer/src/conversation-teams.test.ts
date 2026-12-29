@@ -1,9 +1,16 @@
-import { describe, expect, it } from 'vitest'
-import { AgentProfile, Squad, SquadRun, SquadWork, Task } from '@antumi/protocol'
-import { arrangePart, listRows, type ListState } from './conversation-list-hosts'
-import { sidebarTeams, teamChatOnHost, teamHomeOnHost } from './conversation-teams'
-import { hostOf, registerHost, removeHost } from './hosts'
-import { byId, chat, fakeCore, task, uuid as id } from './test-two-hosts'
+import { container, elements } from './test-dom'
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { AgentProfile, Squad, SquadRun, SquadWork, Task, type Conversation } from '@antumi/protocol'
+import { ConversationList } from './components/ConversationList'
+import { arrangePart, listRows, listState, type ListState } from './conversation-list-hosts'
+import { openTeamHome, sidebarTeams, teamChatOnHost, teamHomeOnHost } from './conversation-teams'
+import { coreOf, hostOf, registerHost, removeHost } from './hosts'
+import { setLocale } from './i18n'
+import { usePreferences } from './preferences'
+import { BOX, HERE, byId, chat, fakeCore, task, uuid as id } from './test-two-hosts'
+import { useWindow } from './window-store'
 
 const lead = { id: id(1), name: 'Coordinator', agent: 'codex', profileId: id(7) }
 const worker = { id: id(2), name: 'Worker', agent: 'codex', profileId: id(8), capability: 'develop' }
@@ -52,6 +59,9 @@ const state = {
 const project = (query = '', changes: Parameters<typeof sidebarTeams>[0] = state, latest = runs) => sidebarTeams(changes, latest, query, 'recent')
 const surveyTree = (teams: ReturnType<typeof project>) => teams.flatMap(({ tasks }) => tasks).find(({ id }) => id === survey.id)
 const rebased = { ...survey, attempts: [{ reason: null, branches: [], at: 202 }] }
+const running = { ...assigned, state: 'running' as const }
+const runningRun = { ...surveyRun, summary: null, works: [running] }
+const unrelatedApproval = { ...main, squadRunId: undefined }
 
 describe('Teams sidebar', () => {
   it('uses the exact Home for each saved Team, including one with the same lead and no work', () => {
@@ -178,5 +188,185 @@ describe('Teams sidebar', () => {
     const paused = { ...list, squadRuns: byId<SquadRun>({ ...surveyRun, state: 'paused' }, secondRun) }
     expect(arrange('all', '', null, paused).groups.flatMap(({ items }) => items.map(({ id }) => id))).not.toContain(survey.id)
     expect(arrange('all', 'invoice number', hits, paused).groups.flatMap(({ items }) => items.map(({ id }) => id))).toContain(survey.id)
+  })
+})
+
+describe('status on Teams task rows', () => {
+  beforeEach(() => setLocale('en'))
+
+  function status(run: SquadRun, conversations: ListState['conversations'], task = survey) {
+    const rows = listRows({ ...state, conversations, tasks: byId(task), squadRuns: byId(run),
+      agentGroups: [], discussions: {}, pullRequests: {}, complete: true }, false)
+    const item = rows.items.find(({ id }) => id === task.id)
+    return item?.kind === 'task' ? item.team : undefined
+  }
+
+  it('keeps the native assignment state when the chat summary is missing or contradictory', () => {
+    for (const summary of [undefined, unrelatedApproval, { ...main, squadRunId: secondRun.id }, { ...main, taskId: secondTask.id }, { ...main, id: free.id }]) {
+      const conversations = { ...byId(leadChat), ...(summary && { [main.id]: summary }) }
+      expect(status(runningRun, conversations)).toEqual({ label: 'Team working', glyph: 'running' })
+      expect(status({ ...runningRun, works: [assigned] }, conversations)).toEqual({ label: 'Needs input', glyph: 'awaiting' })
+    }
+    expect(status({ ...runningRun, works: [queued] }, byId(leadChat))).toEqual({ label: 'Queued', glyph: 'idle' })
+    expect(status({ ...runningRun, works: [assigned] }, byId(leadChat, { ...main, chat: { turn: 'running' } })))
+      .toEqual({ label: 'Needs input', glyph: 'awaiting' })
+  })
+
+  it('uses only the current chat owner for approvals after a handoff', () => {
+    const replacement = { ...temporary, retryOf: running.id, conversationId: main.id }
+    const conversations = byId(leadChat, main)
+    const handoff = { ...runningRun, works: [running, replacement], squad: surveyRun.squad }
+    expect(status(handoff, conversations)).toEqual({ label: 'Team working', glyph: 'running' })
+    expect(status({ ...handoff, works: [{ ...running, state: 'cancelled' }, replacement] }, conversations))
+      .toEqual({ label: 'Needs approval', glyph: 'awaiting' })
+    expect(status(runningRun, byId(leadChat, main))).toEqual({ label: 'Needs approval', glyph: 'awaiting' })
+    expect(status({ ...runningRun, leaderConversationId: free.id }, byId(leadChat, main))).toEqual({ label: 'Team working', glyph: 'running' })
+    expect(status({ ...runningRun, state: 'review' }, conversations, { ...survey, status: 'review' }))
+      .toEqual({ label: 'Awaiting review', glyph: 'idle' })
+  })
+
+  it('draws the verified Teams label and glyph while keeping both ordinary views as before', () => {
+    const core = registerHost(HERE)
+    const { node, element } = container()
+    const root = createRoot(element)
+    core.setState({ ...state, conversations: byId(home, leadChat, unrelatedApproval), tasks: byId(survey),
+      connection: 'connected', attentionSummaryMode: 'complete', attentionSummaryLoading: false,
+      squadRuns: byId(runningRun), teamSidebarRuns: byId(runningRun) })
+    useWindow.setState({ section: 'tasks', selectedId: survey.id })
+    usePreferences.setState({ conversationView: 'teams', conversationGroup: 'none' })
+    const rowStatus = () => {
+      const [row] = elements(node, (element) => element.getAttribute('data-task-id') === survey.id)
+      if (!row) throw new Error('Missing native task row')
+      return {
+        status: elements(row, (element) => element.getAttribute('data-status') === 'running')[0]?.textContent,
+        glyph: elements(row, (element) => element.getAttribute('data-glyph') !== null)[0]?.getAttribute('data-glyph')
+      }
+    }
+    try {
+      act(() => root.render(createElement(ConversationList)))
+      expect(rowStatus()).toEqual({ status: 'Team working', glyph: 'running' })
+      expect(elements(node, (element) => element.nodeName === 'BUTTON' && element.getAttribute('data-conversation-id') === main.id
+        && element.getAttribute('class') === 'sidebar-team-assignment')).toHaveLength(0)
+      for (const conversationView of ['list', 'agentGroups'] as const) {
+        act(() => usePreferences.setState({ conversationView }))
+        expect(rowStatus()).toEqual({ status: 'Needs approval', glyph: 'awaiting' })
+      }
+      act(() => {
+        usePreferences.setState({ conversationView: 'teams' })
+        core.setState({ conversations: byId(home, leadChat, main) })
+      })
+      expect(rowStatus()).toEqual({ status: 'Needs approval', glyph: 'awaiting' })
+      expect(elements(node, (element) => element.nodeName === 'BUTTON' && element.getAttribute('class') === 'sidebar-team-assignment')[0]
+        ?.getAttribute('data-conversation-id')).toBe(main.id)
+    } finally {
+      act(() => root.unmount())
+      removeHost(HERE)
+      usePreferences.setState(usePreferences.getInitialState(), true)
+      useWindow.setState(useWindow.getInitialState(), true)
+    }
+  })
+})
+
+describe('opening the first Home from a saved team', () => {
+  const freshLead = { ...profile, name: 'Saved coordinator', homeConversationId: null }
+  const freshHome = chat(141, 'Remote coordinator Home', { agent: 'codex', profile: freshLead })
+  const localChat = chat(142, 'Local selection')
+  const features = ['agent-home', 'squads']
+
+  beforeEach(() => {
+    registerHost(HERE).setState({ agentProfiles: byId(profile), conversations: byId(home, localChat) })
+    registerHost(BOX).setState({ connection: 'connected', squads: byId(idle), agentProfiles: byId(freshLead) })
+    useWindow.setState({ section: 'conversations', selectedConversationId: localChat.id })
+  })
+  afterEach(() => {
+    removeHost(BOX)
+    removeHost(HERE)
+    useWindow.setState(useWindow.getInitialState(), true)
+  })
+
+  it('offers a searchable first Home to a zero-work team and opens it on that host only after activation', async () => {
+    const remote = coreOf(BOX)
+    const core = fakeCore({ 'agentProfiles.openHome': () => freshHome }, features)
+    remote.setState({ rpc: core.rpc })
+    expect(project(freshLead.name, remote.getState(), new Map())[0]).toMatchObject({
+      squad: { id: idle.id }, home: null, firstHome: { id: freshLead.id }, tasks: []
+    })
+    expect(core.asked).toEqual([])
+    expect(await openTeamHome(HERE, idle.id, freshLead.id)).toBeNull()
+    expect(await openTeamHome(BOX, idle.id, freshLead.id)).toBe(freshHome.id)
+    expect(core.asked).toEqual([{ method: 'agentProfiles.openHome', params: { id: freshLead.id } }])
+    expect(useWindow.getState().selectedConversationId).toBe(freshHome.id)
+    expect(teamHomeOnHost(BOX, idle.id, freshHome.id)).toBe(true)
+    expect(teamHomeOnHost(BOX, idle.id, home.id)).toBe(false)
+    expect(coreOf(HERE).getState().agentProfiles[profile.id]?.homeConversationId).toBe(home.id)
+    expect(project('', remote.getState(), new Map())[0]).toMatchObject({ home: { id: freshHome.id }, firstHome: null })
+  })
+
+  it('leaves unavailable leads and unresolved or contradictory Home pointers inert', async () => {
+    const core = fakeCore({ 'agentProfiles.openHome': () => freshHome }, features)
+    const remote = coreOf(BOX)
+    const state = { ...remote.getState(), rpc: core.rpc }
+    const withoutLead = { ...idle, members: idle.members.map((member) => member.id === lead.id ? { ...member, profileId: undefined } : member) }
+    const conflict = { ...freshHome, taskId: survey.id }
+    for (const changes of [
+      { connection: 'connecting' as const }, { rpc: fakeCore({}, ['squads']).rpc }, { rpc: null },
+      { agentProfiles: {} }, { squads: byId(withoutLead) }, { agentProfiles: byId({ ...freshLead, archivedAt: 2 }) },
+      { agentProfiles: byId({ ...freshLead, audience: 'channels' as const }) },
+      { agentProfiles: byId({ ...freshLead, homeConversationId: home.id }) },
+      { agentProfiles: byId({ ...freshLead, homeConversationId: conflict.id }), conversations: byId(conflict) }
+    ]) {
+      remote.setState({ ...state, ...changes })
+      expect(project('', remote.getState(), new Map())[0]).toMatchObject({ home: null, firstHome: null })
+      expect(await openTeamHome(BOX, idle.id, freshLead.id)).toBeNull()
+    }
+    expect(core.asked).toEqual([])
+    expect(useWindow.getState().selectedConversationId).toBe(localChat.id)
+  })
+
+  it.each([HERE, BOX])('rejects a Home ID already held by the other host when requested on %s', async (host) => {
+    const owner = host === HERE ? BOX : HERE
+    const connection = fakeCore({ 'agentProfiles.openHome': () => freshHome }, features)
+    const requested = coreOf(host)
+    requested.setState({ rpc: connection.rpc, connection: 'connected', squads: byId(idle), agentProfiles: byId(freshLead), conversations: {} })
+    coreOf(owner).setState({ conversations: byId(localChat, freshHome), squads: {} })
+    expect(await openTeamHome(host, idle.id, freshLead.id)).toBeNull()
+    expect(connection.methods()).toEqual(['agentProfiles.openHome'])
+    expect(hostOf(freshHome.id)).toBe(owner)
+    expect(requested.getState().agentProfiles[freshLead.id]?.homeConversationId).toBeNull()
+    expect(useWindow.getState().selectedConversationId).toBe(localChat.id)
+    expect(hostOf(localChat.id)).toBe(owner)
+  })
+
+  it('waits for a response from the same connection and still-current lead', async () => {
+    const remote = coreOf(BOX)
+    const baseline = remote.getState()
+    for (const changes of [
+      { rpc: fakeCore({}, features).rpc },
+      { squads: byId({ ...idle, leaderId: worker.id }) },
+      { agentProfiles: byId({ ...freshLead, homeConversationId: id(143) }) }
+    ]) {
+      const ready = Promise.withResolvers<Conversation>()
+      const core = fakeCore({ 'agentProfiles.openHome': () => ready.promise }, features)
+      remote.setState({ ...baseline, rpc: core.rpc })
+      const opened = openTeamHome(BOX, idle.id, freshLead.id)
+      expect(core.methods()).toEqual(['agentProfiles.openHome'])
+      remote.setState(changes)
+      ready.resolve(freshHome)
+      expect(await opened).toBeNull()
+      expect(hostOf(freshHome.id)).toBeNull()
+      expect(useWindow.getState().selectedConversationId).toBe(localChat.id)
+    }
+  })
+
+  it('uses the exact reply when Core announces its new pointer first', async () => {
+    const remote = coreOf(BOX)
+    const pending = Promise.withResolvers<Conversation>()
+    remote.setState({ rpc: fakeCore({ 'agentProfiles.openHome': () => pending.promise }, features).rpc })
+    const opened = openTeamHome(BOX, idle.id, freshLead.id)
+    remote.setState({ agentProfiles: byId({ ...freshLead, homeConversationId: freshHome.id }) })
+    pending.resolve(freshHome)
+    expect(await opened).toBe(freshHome.id)
+    expect(hostOf(freshHome.id)).toBe(BOX)
+    expect(useWindow.getState().selectedConversationId).toBe(freshHome.id)
   })
 })

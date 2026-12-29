@@ -2,11 +2,12 @@ import { useId, useState, type ReactNode } from 'react'
 import type { Conversation, SquadWork } from '@antumi/protocol'
 import type { HostKey } from '../../../shared/backend-location'
 import { requestChatFind } from '../chat-find-requests'
-import { teamChatOnHost, teamHomeOnHost, type SidebarTeam, type TeamTask } from '../conversation-teams'
+import { openTeamHome, teamChatOnHost, teamHomeOnHost, type SidebarTeam, type TeamTask } from '../conversation-teams'
 import { openTaskMember } from '../core-store'
 import { HostScope } from '../host-scope'
 import { localized, t } from '../i18n'
 import type { MessageHits } from '../message-hits'
+import { AgentAvatar } from './AgentAvatar'
 import { ConversationSnippet } from './ConversationListRow'
 import { ConversationMark } from './ConversationStatus'
 import { AgentIcon, ChevronDownIcon } from './icons'
@@ -41,7 +42,7 @@ function TeamRow({ team, current, memberChat, query, hits, homeRow, taskRow }: T
   team: SidebarTeam & { host: HostKey }
   hits?: MessageHits | null
 }) {
-  const { host, squad, home, tasks } = team
+  const { host, squad, home, firstHome, tasks } = team
   const disclosure = useId()
   const [fold, setFold] = useState<boolean>()
   const [foldedQuery, setFoldedQuery] = useState('')
@@ -49,7 +50,15 @@ function TeamRow({ team, current, memberChat, query, hits, homeRow, taskRow }: T
   return <li className="sidebar-team">
     <div className="sidebar-team-home" data-works={tasks.length > 0 || undefined}>
       {home ? homeRow(host, home, squad.name, () => teamHomeOnHost(host, squad.id, home.id)) :
-        <div className="sidebar-team-unavailable"><strong>{squad.name}</strong><span>{t('ConversationTeams.homeUnavailable')}</span></div>}
+        firstHome ? <button type="button" className="task-row conversation-row" aria-describedby={`${disclosure}-team`}
+          aria-label={t('ConversationList.openAgentHome', { name: firstHome.name })} onClick={() => void openTeamHome(host, squad.id, firstHome.id)}>
+          <span className="agent-status-mark"><AgentAvatar id={firstHome.id} /></span>
+          <span className="conversation-row-title">
+            <span className="task-row-title">{firstHome.name}</span>
+            <span className="sidebar-team-name" id={`${disclosure}-team`} title={squad.name}>{squad.name}</span>
+          </span>
+          <span className="task-row-meta">{t('AgentHome.open')}</span>
+        </button> : <div className="sidebar-team-unavailable"><strong>{squad.name}</strong><span>{t('ConversationTeams.homeUnavailable')}</span></div>}
       {tasks.length > 0 && <button type="button" className="icon-button sidebar-team-toggle" aria-expanded={expanded}
         aria-controls={disclosure} aria-label={t('ConversationTeams.workToggle', { name: squad.name })}
         onClick={() => query ? setFoldedQuery(expanded ? query : '') : setFold(!expanded)}>
