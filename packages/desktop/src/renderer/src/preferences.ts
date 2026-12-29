@@ -172,6 +172,7 @@ export const Preferences = z.object({
   // How the Git page takes in a remote that rejected a push before pushing again; ask leaves it to the user.
   gitPushRejectedUpdate: z.enum(['ask', 'merge', 'rebase']).catch('ask'),
   conversationGroup: z.enum(CONVERSATION_GROUPS).catch('project'),
+  conversationView: z.enum(['list', 'agentGroups']).catch('list'),
   conversationSort: z.enum(CONVERSATION_SORTS).catch('recent'),
   // Off by default: on, rows whose agent is working or that wait on the user (or carry open
   // to-dos) come first in project groups and within every group, for automatic sorts only.

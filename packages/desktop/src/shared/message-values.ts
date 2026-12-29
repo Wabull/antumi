@@ -4439,6 +4439,11 @@ export interface MessageValues {
   "ConversationActions.archiveConversations": { count: number | string }
   "ConversationActions.deleteConversations": { count: number | string }
   "ConversationActions.alsoCleanTheirWorktrees": { count: number | string }
+  "ConversationList.chatListView": NoValues
+  "ConversationList.agentGroupsView": NoValues
+  "ConversationList.agentCount": { count: number }
+  "ConversationList.agentChatCount": { count: number }
+  "ConversationList.agentChatsEmpty": NoValues
   "ConversationList.teamApproval": NoValues
   "ConversationList.teamReply": NoValues
   "ConversationList.teamInput": NoValues

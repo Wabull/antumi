@@ -1,12 +1,13 @@
 import type { HostKey } from '../../../shared/backend-location'
 import { getLanguage, localized, t, tr, useLocale } from '../i18n'
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { shallow } from 'zustand/shallow'
 import { ConversationSort, type Conversation, type ItemOrigin, type LineageNode, type OriginKind } from '@antumi/protocol'
 import { markConversationsRead, openBeside, perform, selectConversation, selectTask, useCore, useSplitPanes } from '../core-store'
 import { useWindow } from '../window-store'
 import { arrangeItems, compareItems, discussionItem, GROUP_LIMIT, itemArchived, itemConversation, itemOrigin, itemSourceKey, itemTitle, mergePriorities, shownFamilies, shownRows, sortItems, type ItemGroup, type ListItem } from '../conversation-list-items'
 import { overviewShown, useOpenTodos } from '../conversation-todos'
+import { agentGroupRowScope } from '../conversation-agent-groups'
 import { foldedChildren, originSource, type OriginTarget } from '../conversation-list-lineage'
 import { arrangePart, listFeatures, listPreferences, listRows, listState, mergedProjectOrder, mergeGroups, type HostGroup, type ListPart } from '../conversation-list-hosts'
 import { foldGroup, useGroupFolds } from '../conversation-group-folds'
@@ -31,6 +32,7 @@ import { setHostPreference, useHostPreferences, type HostPreferences } from '../
 import { CONVERSATION_DENSITIES, CONVERSATION_GROUPS, CONVERSATION_KINDS, CONVERSATION_SORTS, setPreference, usePreferences, type Preferences } from '../preferences'
 import { archiveConversations, beginHandoff, ConversationContextMenu, deleteConversations, newConversation, newConversationInProject } from './ConversationActions'
 import { ConversationListRow, sortableProps, type RowActions } from './ConversationListRow'
+import { ConversationAgentGroups } from './ConversationAgentGroups'
 import { PinnedAgentSection } from './PinnedAgentSection'
 import { PinnedDiscussionSection } from './PinnedDiscussionSection'
 import { ConversationGroupActivity } from './ConversationGroupActivity'
@@ -45,6 +47,7 @@ import { AgentIcon, ArchiveIcon, ChatIcon, CheckIcon, ChevronDownIcon, CloseIcon
 import { ProjectIcon } from './ProjectIcon'
 import { defaultProjectColor, PROJECT_COLORS, projectColorKey, setProjectColor } from '../project-colors'
 import { SidebarSearchField, SidebarSearchToggle } from './SidebarSearch'
+import { Segmented } from './SettingsControls'
 import { placesName } from '../project-names'
 import { assignProjectMarks } from '../project-marks'
 import { FILE_MANAGER } from '../file-actions'
@@ -246,7 +249,7 @@ function AutoArchiveLink({ separated, onClose }: { separated: boolean; onClose: 
 
 // kinds: what the list can be kept to, beyond all; the submenu goes when there is only one kind.
 // hosts: the computers it shows, chosen and grouped by where there are several.
-function ViewMenu({ at, trigger, archived, kinds, hosts, groupBy, onClose }: ViewMenuProps & { archived: number; kinds: readonly Kinds[]; hosts: ShownHosts; groupBy: GroupBy }) {
+function ViewMenu({ at, trigger, archived, kinds, hosts, groupBy, onClose }: ViewMenuProps & { archived: number; kinds: readonly Kinds[]; hosts: ShownHosts; groupBy: GroupBy | null }) {
   const shownKinds = usePreferences((p) => p.conversationKinds)
   const sortBy = usePreferences((p) => p.conversationSort)
   const activityFirst = usePreferences((p) => p.conversationActivityFirst)
@@ -276,7 +279,7 @@ function ViewMenu({ at, trigger, archived, kinds, hosts, groupBy, onClose }: Vie
           <HostFilterItems filter="conversationHiddenHosts" />
         </MenuSubmenu>
       )}
-      <MenuSubmenu label={t('ConversationList.groupBy')} value={GROUP_LABEL[groupBy]} open={open === 'group'} onOpen={() => setOpen('group')} onClose={closeSubmenu}>
+      {groupBy !== null && <MenuSubmenu label={t('ConversationList.groupBy')} value={GROUP_LABEL[groupBy]} open={open === 'group'} onOpen={() => setOpen('group')} onClose={closeSubmenu}>
         {CONVERSATION_GROUPS.filter((value) => value !== 'host' || hosts.hosts.length > 1).map((value) => (
           <MenuRadioItem
             key={value}
@@ -288,7 +291,7 @@ function ViewMenu({ at, trigger, archived, kinds, hosts, groupBy, onClose }: Vie
             }}
           />
         ))}
-      </MenuSubmenu>
+      </MenuSubmenu>}
       <MenuSubmenu label={t('ConversationList.sortBy')} value={SORT_LABEL[sortBy]} open={open === 'sort'} onOpen={() => setOpen('sort')} onClose={closeSubmenu}>
         {CONVERSATION_SORTS.map((value) => (
           <MenuRadioItem
@@ -470,8 +473,11 @@ export const ConversationList = memo(function ConversationList() {
   const selectedTask = useWindow((s) => s.selectedId)
   const section = useWindow((s) => s.section)
   const panes = useSplitPanes()
+  const viewLabelId = useId()
+  const viewMode = usePreferences((p) => p.conversationView)
+  const groupedByProfile = viewMode === 'agentGroups'
   const savedGroup = usePreferences((p) => p.conversationGroup)
-  const groupBy = savedGroup === 'host' && !several ? 'project' : savedGroup
+  const groupBy = groupedByProfile ? 'none' : savedGroup === 'host' && !several ? 'project' : savedGroup
   const savedSort = usePreferences((p) => p.conversationSort)
   const sortBy = savedSort === 'manual' ? 'recent' : savedSort
   // An order set by hand stays as it was set.
@@ -516,13 +522,15 @@ export const ConversationList = memo(function ConversationList() {
     return saved && held ? [{ host, value: { state, preferences: saved, rows: held, current: host === currentHost ? current : null, hits: messageHits.of(host), ...(todosShown && activityFirst ? { openTodos } : {}) } }] : []
   }), shallow)
   const names = useHostLinks((links) => links)
-  const view = { by: groupBy, sort: savedSort, kinds, showArchived, query: needle, several, activityFirst }
+  const view = { by: groupBy, sort: savedSort, kinds, showArchived, query: needle, several, activityFirst, groupedByProfile }
   const eachPart = useWorkedOut(inputs, [...Object.values(view), getLanguage(), groupBy === 'host' ? names : null], (input, host) => arrangePart(input, host, view))
   const parts = eachPart.map(({ value }) => value)
   const projects = useMergedProjects()
   const groups = useMemo(() => mergeGroups(eachPart.map(({ value }) => value), { by: groupBy, sort: savedSort, query: needle }, projects), [eachPart, groupBy, savedSort, needle, projects])
   const partOf = (host: HostKey) => eachPart.find((each) => each.host === host)?.value
   const agents = useMemo(() => eachPart.flatMap(({ value }) => value.agents), [eachPart])
+  const agentSections = useMemo(() => eachPart.flatMap(({ host, value }) => value.agentGroups.map((group) => ({ ...group, host }))), [eachPart])
+  const profileCount = agentSections.reduce((total, group) => total + group.items.length, 0)
   const discussions = useMemo(
     () => inOrder(eachPart.map(({ value }) => value.discussions.map(discussionItem)), compareItems(sortBy, mergePriorities(eachPart.map(({ value }) => value.priorities)))).flatMap((item) => item.kind === 'discussion' ? [item.discussion] : []),
     [eachPart, sortBy]
@@ -531,7 +539,7 @@ export const ConversationList = memo(function ConversationList() {
   const archived = useMemo(() => eachPart.flatMap(({ value }) => value.archived), [eachPart])
   const sum = (count: (part: ListPart) => number) => parts.reduce((total, part) => total + count(part), 0)
   const visibleCount = sum((part) => part.grouped)
-  const sectioned = agents.length > 0 || discussions.length > 0
+  const sectioned = agents.length > 0 || discussions.length > 0 || profileCount > 0
   const manual = savedSort === 'manual' && !searching
   const itemById = (id: string): ListItem | undefined => {
     for (const { value } of rows) {
@@ -777,14 +785,19 @@ export const ConversationList = memo(function ConversationList() {
     if (groupBy === 'project') return group.project ? group.host : undefined
     return groupBy !== 'host' && states.length === 1 ? group.hosts[0] : undefined
   }
+  const renderFlatGroup = (group: HostGroup) => <ul key={group.key}>{group.families.map((family) => {
+    const host = hostOf(family.item.id)
+    return host && row(host, family.item, { heading: 'none', markOf: rowMark, origin: family.origin, ...byHand(group, host) })
+  })}</ul>
+  const count = groupedByProfile ? profileCount : rowCount
 
   return (
     <nav ref={sidebar} className="conversation-list" data-density={density} aria-label={t('ConversationList.conversations')}>
       <header className="task-list-header">
         <h2 className="sidebar-section-title">
           <span className="sidebar-section-icon"><ChatIcon /></span>
-          <span>{t('sidebar.conversations')}</span>
-          <span className="count">{rowCount}</span>
+          <span id={viewLabelId}>{t('sidebar.conversations')}</span>
+          <span className="count" title={groupedByProfile ? t('ConversationList.agentCount', { count }) : undefined}>{count}</span>
         </h2>
         <SidebarSearchToggle
           label={t('ConversationList.searchConversations')}
@@ -792,10 +805,16 @@ export const ConversationList = memo(function ConversationList() {
           onToggle={() => setQuery((current) => (current === null ? '' : null))}
         />
         <ViewMenuButton label={t('ConversationList.groupAndSort')}>
-          {(props) => <ViewMenu {...props} archived={sum((part) => part.archivedRows)} kinds={kindChoices} hosts={hostFilter} groupBy={groupBy} />}
+          {(props) => <ViewMenu {...props} archived={sum((part) => part.archivedRows)} kinds={kindChoices} hosts={hostFilter} groupBy={groupedByProfile ? null : groupBy} />}
         </ViewMenuButton>
         <button type="button" className="icon-button task-list-add sidebar-add" aria-label={t('ConversationList.newConversation')} data-tour-target="new-conversation" onClick={() => newConversation(hostForNew())}><PlusIcon /></button>
       </header>
+      <div className="conversation-list-view">
+        <Segmented<Preferences['conversationView']> labelId={viewLabelId} value={viewMode} options={[
+          { value: 'list', label: t('ConversationList.chatListView') },
+          { value: 'agentGroups', label: t('ConversationList.agentGroupsView') }
+        ]} onChange={(value) => setPreference('conversationView', value)} />
+      </div>
       {query !== null && (
         <SidebarSearchField label={t('ConversationList.searchConversations')} placeholder={t('ConversationList.titleProjectNameOrChatContent')} query={query} onChange={setQuery} />
       )}
@@ -815,14 +834,11 @@ export const ConversationList = memo(function ConversationList() {
       <PinnedAgentSection agents={agents} searching={searching} current={section === 'conversations' ? selected : null} now={now} markOf={rowMark} interrupted={interruptedHost}
         // The agent's own row says which computer for all under it.
         rows={(entry) => entry.families.flatMap((family) => familyRows(entry.host, family, { heading: 'none', markOf: () => null, underAgent: true }))} />
-      <PinnedDiscussionSection discussions={discussions} searching={searching} current={section === 'discussions' ? selectedDiscussion : null} now={now} markOf={rowMark} interrupted={interruptedHost} />
+      <PinnedDiscussionSection discussions={discussions} searching={searching} current={section === 'discussions' ? selectedDiscussion : null} now={now} markOf={rowMark} interrupted={interruptedHost} tree={!groupedByProfile} />
       {sum((part) => part.held) === 0 || (!searching && visibleCount === 0 && sum((part) => part.putAway) === 0) ? sectioned ? null : <p className="task-list-empty">{kinds === 'discussions' ? t('ConversationList.noGroupChatsYet') : kinds === 'tasks' ? t('ConversationList.noStartedTasksYet') : t('ConversationList.noConversationsYetClickAtTheTopRight')}</p> :
         visibleCount === 0 && archived.length === 0 ? sectioned ? null : messageHits.settled && <p className="task-list-empty">{tr('ConversationList.noConversationsMatch', { needle: needle })}</p> :
-        groups.map((group) => {
-          if (group.label === null) return <ul key={group.key}>{group.families.map((family) => {
-            const host = hostOf(family.item.id)
-            return host && row(host, family.item, { heading: 'none', markOf: rowMark, origin: family.origin, ...byHand(group, host) })
-          })}</ul>
+        groups.filter((group) => !groupedByProfile || group.label !== null).map((group) => {
+          if (group.label === null) return renderFlatGroup(group)
           const { host, project } = group
           const mark = groupMark(group, groupBy)
           const marks = marksOf(groupBy, group)
@@ -891,7 +907,7 @@ export const ConversationList = memo(function ConversationList() {
                 </button>
               )}
             </h3>
-          return <section key={host ? `${host} ${group.key}` : group.key} className="conversation-group" data-tree={mark ? '' : undefined} aria-label={group.label} {...drop}>
+          return <section key={host ? `${host} ${group.key}` : group.key} className="conversation-group" data-tree={mark && !groupedByProfile ? '' : undefined} aria-label={group.label} {...drop}>
             {host ? <HostScope host={host}>{heading}</HostScope> : heading}
             {!isFolded && <ul>
               {families.flatMap((family) => {
@@ -925,6 +941,14 @@ export const ConversationList = memo(function ConversationList() {
             </ul>}
           </section>
         })}
+      {groupedByProfile && <>
+        <ConversationAgentGroups sections={agentSections} query={needle} current={current} markOf={rowMark} interrupted={interruptedHost}
+          rows={(host, entry) => entry.items.map((item) => row(host, item, {
+            heading: 'none', markOf: () => null, origin: itemOrigin(item), underAgent: true,
+            orderScope: manual ? agentGroupRowScope(entry.profile.id) : undefined
+          }))} />
+        {groups.filter((group) => group.label === null).map(renderFlatGroup)}
+      </>}
       {archived.length > 0 && (
         <ArchiveGroup items={archived} defaultSort={sortBy} query={needle} row={flatRow} current={current} monthly={groupBy === 'month'} />
       )}

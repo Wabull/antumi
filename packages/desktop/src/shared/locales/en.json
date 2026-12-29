@@ -4758,6 +4758,11 @@
     "alsoCleanTheirWorktrees": "Also clean their {count} {count, plural, one {worktree} other {worktrees}}"
   },
   "ConversationList": {
+    "chatListView": "Chat list",
+    "agentGroupsView": "Agent groups",
+    "agentCount": "{count, plural, one {# agent} other {# agents}}",
+    "agentChatCount": "{count, plural, one {# chat} other {# chats}}",
+    "agentChatsEmpty": "No chats to show",
     "teamApproval": "Needs approval",
     "teamReply": "Needs reply",
     "teamInput": "Needs input",

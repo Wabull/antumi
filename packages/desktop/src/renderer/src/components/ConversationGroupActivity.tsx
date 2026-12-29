@@ -1,4 +1,4 @@
-import { groupActivity, type ListItem } from '../conversation-list-items'
+import { groupActivity, type GroupActivity, type ListItem } from '../conversation-list-items'
 import type { CoreState } from '../host-store'
 import { useMerged } from '../merged-hosts'
 import { t } from '../i18n'
@@ -17,7 +17,10 @@ const unseenIds = (s: CoreState) => s.unseen
 // Its rows may be of several hosts.
 export function ConversationGroupActivity({ items }: { items: readonly ListItem[] }) {
   const unseen = useMerged(unseenIds)
-  const counts = groupActivity(items, unseen)
+  return <ConversationActivityBadge counts={groupActivity(items, unseen)} />
+}
+
+export function ConversationActivityBadge({ counts }: { counts: GroupActivity }) {
   const signals = SIGNALS.filter(({ kind }) => counts[kind] > 0)
   const primary = signals[0]
   if (!primary) return null

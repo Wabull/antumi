@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import { Conversation } from '@antumi/protocol'
+import { AgentGroup, AgentProfile, Conversation, Task } from '@antumi/protocol'
 import type { HostKey } from '../../shared/backend-location'
-import { arrangePart, listRows, mergedProjectOrder, mergeGroups, type ListPreferences, type ListState } from './conversation-list-hosts'
+import { agentGroupRowScope } from './conversation-agent-groups'
+import { arrangePart, listRows, mergedProjectOrder, mergeGroups, type ListPreferences, type ListState, type ListView } from './conversation-list-hosts'
+import { setLocale } from './i18n'
 import { mergeProjects } from './merged-projects'
+import type { MessageHits } from './message-hits'
 import { moveSidebarItem, PINNED_PROJECT_ORDER_SCOPE, PROJECT_ORDER_SCOPE, sidebarKeyboardMove } from './sidebar-order'
 
 const HOST_A: HostKey = 'local'
 const HOST_B: HostKey = 'ssh:box'
 
+const key = (id: number) => `${String(id).padStart(8, '0')}-0000-4000-8000-000000000000`
 const chat = (id: number, project: string, patch: Partial<Conversation> = {}) => Conversation.parse({
-  id: `${String(id).padStart(8, '0')}-0000-4000-8000-000000000000`,
+  id: key(id),
   title: `会话 ${id}`,
   titleLocked: false,
   agent: 'claude',
@@ -29,6 +33,7 @@ const stateOf = (conversations: Conversation[]): ListState => ({
   squadRuns: {},
   pullRequests: {},
   agentProfiles: {},
+  agentGroups: [],
   rpc: null,
   complete: true
 })
@@ -39,6 +44,86 @@ const prefs = (patch: Partial<ListPreferences> = {}): ListPreferences => ({
   conversationSidebarOrder: { projects: [], rows: {}, children: {} },
   projectNames: {},
   ...patch
+})
+
+describe('Agent groups', () => {
+  const group = (id: number, name: string) => AgentGroup.parse({ id: key(id), name, createdAt: id, updatedAt: id })
+  const later = group(90, 'Review 10')
+  const earlier = group(91, 'Review 2')
+  const profile = (id: number, name: string, groupId: string | null, archivedAt: number | null = null) => AgentProfile.parse({
+    id: key(id), name, groupId, archivedAt, agent: 'claude', createdAt: id, updatedAt: id
+  })
+  const active = profile(81, 'Scout', later.id)
+  const empty = profile(82, 'Echo', earlier.id)
+  const ungrouped = profile(83, 'Lark', key(92))
+  const retired = profile(84, 'Past reviewer', earlier.id, 1)
+  const namedChat = chat(1, '/code/app', { title: 'Review bundle', profile: active })
+  const otherChat = chat(2, '/code/doc', { title: 'Review API', profile: active, parentConversationId: key(1) })
+  const pinned = chat(3, '/code/app', { title: 'Checklist', profile: active, pinnedAt: 3 })
+  const archive = chat(4, '/code/app', { title: 'Past release', profile: active, archivedAt: 4 })
+  const orphan = chat(5, '/code/app')
+  const retiredChat = chat(6, '/code/app', { profile: retired })
+  const taskChat = chat(7, '/code/app', { taskId: key(40) })
+  const task = Task.parse({
+    id: key(40), title: 'Check translation', details: '', status: 'running', repos: [], dependsOn: [], agent: 'claude',
+    conversationId: taskChat.id, profileId: active.id, createdAt: 40, updatedAt: 40
+  })
+  const state: ListState = {
+    ...stateOf([namedChat, otherChat, pinned, archive, orphan, retiredChat, taskChat]),
+    tasks: { [task.id]: task }, agentGroups: [later, earlier],
+    agentProfiles: Object.fromEntries([active, empty, ungrouped, retired].map((each) => [each.id, each]))
+  }
+  const arranged = (view: Partial<ListView> = {}, updated = state, preferences = prefs({ pinnedAgentIds: [active.id] }), hits: MessageHits | null = null) => {
+    setLocale('en')
+    return arrangePart({ state: updated, preferences, rows: listRows(updated, true), current: null, hits }, HOST_A, {
+      by: 'none', sort: 'created', kinds: 'all', showArchived: false, query: '', several: true, groupedByProfile: true, ...view
+    })
+  }
+  const grouped = (part: ReturnType<typeof arranged>) => part.agentGroups.map(({ label, items }) => [label, items.map(({ profile, items }) => [profile.name, items.map((item) => item.id)])])
+
+  it('uses saved groups and displays each active agent once, including profiles with no rows', () => {
+    const part = arranged()
+    expect(grouped(part)).toEqual([
+      ['Review 2', [['Echo', []]]],
+      ['Review 10', [['Scout', [task.id, otherChat.id, namedChat.id]]]],
+      ['Ungrouped', [['Lark', []]]]
+    ])
+    expect(part.agents).toEqual([])
+    expect(part.groups.map(({ key, items }) => [key, items.map((item) => item.id)])).toEqual([
+      ['pinned', [pinned.id]], ['all', [retiredChat.id, orphan.id]]
+    ])
+    expect(part.archived).toEqual([])
+    expect(arranged({ showArchived: true }).archived.map((item) => item.id)).toEqual([archive.id])
+    expect(arranged({ groupedByProfile: false }).agents.map(({ profile }) => profile.id)).toEqual([active.id])
+  })
+
+  it('keeps chat-kind filters and discovers a bot or its chat through search', () => {
+    expect(grouped(arranged({ kinds: 'tasks' }))).toEqual([['Review 10', [['Scout', [task.id]]]]])
+    expect(grouped(arranged({ kinds: 'discussions' }))).toEqual([])
+    expect(grouped(arranged({ query: 'Echo' }))).toEqual([['Review 2', [['Echo', []]]]])
+    expect(grouped(arranged({ query: 'bundle' }))).toEqual([['Review 10', [['Scout', [namedChat.id]]]]])
+    const hits: MessageHits = new Map([[otherChat.id, { conversationId: otherChat.id, snippet: 'Found this phrase' }]])
+    expect(grouped(arranged({ query: 'phrase' }, state, prefs(), hits))).toEqual([['Review 10', [['Scout', [otherChat.id]]]]])
+    expect(arranged({ query: 'past release' }).archived.map((item) => item.id)).toEqual([archive.id])
+  })
+
+  it('uses current membership even when the chats have an older profile snapshot', () => {
+    const moved = { ...state, agentProfiles: { ...state.agentProfiles, [active.id]: { ...active, groupId: earlier.id } } }
+    expect(grouped(arranged({}, moved))).toEqual([
+      ['Review 2', [['Echo', []], ['Scout', [task.id, otherChat.id, namedChat.id]]]],
+      ['Ungrouped', [['Lark', []]]]
+    ])
+    expect(arranged({}, { ...moved, agentGroups: [] }).agentGroups.map(({ label, items }) => [label, items.length])).toEqual([['Ungrouped', 3]])
+  })
+
+  it('uses the selected sort and scopes manual order to the saved profile', () => {
+    const scope = agentGroupRowScope(active.id)
+    const order = prefs({ conversationSidebarOrder: { projects: [], rows: { [scope]: [namedChat.id, otherChat.id, task.id] }, children: {} } })
+    const part = arranged({ sort: 'manual' }, state, order)
+    expect(part.scopes.get(scope)).toEqual([namedChat.id, otherChat.id, task.id])
+    expect(grouped(part)[1]).toEqual(['Review 10', [['Scout', [namedChat.id, otherChat.id, task.id]]]])
+    expect(grouped(arranged({ sort: 'title' }))[1]).toEqual(['Review 10', [['Scout', [task.id, otherChat.id, namedChat.id]]]])
+  })
 })
 
 describe('multi-host manual project order', () => {

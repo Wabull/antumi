@@ -35,7 +35,7 @@ exports[`a window on one host > draws the sidebar as before 1`] = `
 <span class="sidebar-section-icon">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 </span>
-<span>Chats</span>
+<span id="_R_1b51_">Chats</span>
 <span class="count">15</span>
 </h2>
 <button type="button" class="icon-button sidebar-tool sidebar-search-toggle" aria-label="Search chats" aria-pressed="false" data-tooltip="Search chats">
@@ -48,6 +48,12 @@ exports[`a window on one host > draws the sidebar as before 1`] = `
 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 </button>
 </header>
+<div class="conversation-list-view">
+<div class="segmented" role="radiogroup" aria-labelledby="_R_1b51_">
+<button type="button" role="radio" aria-checked="true" tabindex="0">Chat list</button>
+<button type="button" role="radio" aria-checked="false" tabindex="-1">Agent groups</button>
+</div>
+</div>
 <div id="sidebar-conversations" class="sidebar-section-content">
 <section class="conversation-group" data-tree="" aria-label="Pinned">
 <h3 class="conversation-group-title">
@@ -417,7 +423,7 @@ exports[`a window on one host > lists conversations by none as before 1`] = `
 <span class="sidebar-section-icon">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 </span>
-<span>Chats</span>
+<span id="_R_0_">Chats</span>
 <span class="count">16</span>
 </h2>
 <button type="button" class="icon-button sidebar-tool sidebar-search-toggle" aria-label="Search chats" aria-pressed="false" data-tooltip="Search chats">
@@ -430,6 +436,12 @@ exports[`a window on one host > lists conversations by none as before 1`] = `
 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 </button>
 </header>
+<div class="conversation-list-view">
+<div class="segmented" role="radiogroup" aria-labelledby="_R_0_">
+<button type="button" role="radio" aria-checked="true" tabindex="0">Chat list</button>
+<button type="button" role="radio" aria-checked="false" tabindex="-1">Agent groups</button>
+</div>
+</div>
 <div id="sidebar-conversations" class="sidebar-section-content">
 <section class="conversation-group" data-tree="" aria-label="Pinned">
 <h3 class="conversation-group-title">
@@ -845,7 +857,7 @@ exports[`a window on one host > lists conversations by project as before 1`] = `
 <span class="sidebar-section-icon">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 </span>
-<span>Chats</span>
+<span id="_R_0_">Chats</span>
 <span class="count">15</span>
 </h2>
 <button type="button" class="icon-button sidebar-tool sidebar-search-toggle" aria-label="Search chats" aria-pressed="false" data-tooltip="Search chats">
@@ -858,6 +870,12 @@ exports[`a window on one host > lists conversations by project as before 1`] = `
 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 </button>
 </header>
+<div class="conversation-list-view">
+<div class="segmented" role="radiogroup" aria-labelledby="_R_0_">
+<button type="button" role="radio" aria-checked="true" tabindex="0">Chat list</button>
+<button type="button" role="radio" aria-checked="false" tabindex="-1">Agent groups</button>
+</div>
+</div>
 <div id="sidebar-conversations" class="sidebar-section-content">
 <section class="conversation-group" data-tree="" aria-label="Pinned">
 <h3 class="conversation-group-title">
@@ -1223,7 +1241,7 @@ exports[`a window on one host > lists them in the order set by hand, with archiv
 <span class="sidebar-section-icon">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 </span>
-<span>Chats</span>
+<span id="_R_0_">Chats</span>
 <span class="count">15</span>
 </h2>
 <button type="button" class="icon-button sidebar-tool sidebar-search-toggle" aria-label="Search chats" aria-pressed="false" data-tooltip="Search chats">
@@ -1236,6 +1254,12 @@ exports[`a window on one host > lists them in the order set by hand, with archiv
 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 </button>
 </header>
+<div class="conversation-list-view">
+<div class="segmented" role="radiogroup" aria-labelledby="_R_0_">
+<button type="button" role="radio" aria-checked="true" tabindex="0">Chat list</button>
+<button type="button" role="radio" aria-checked="false" tabindex="-1">Agent groups</button>
+</div>
+</div>
 <div id="sidebar-conversations" class="sidebar-section-content">
 <section class="conversation-group pinned-agent-section" data-tree="" aria-label="Agents">
 <h3 class="conversation-group-title">
