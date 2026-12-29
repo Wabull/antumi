@@ -1,5 +1,6 @@
 import { squadWorkActive, type Conversation, type Squad, type SquadMember, type SquadRun, type SquadWork, type Task } from '@antumi/protocol'
 import type { HostKey } from '../../shared/backend-location'
+import type { CoreState } from './host-store'
 import { coreOf, hostOf } from './hosts'
 import { getLanguage } from './i18n'
 import { orderedWorks } from './squad-progress'
@@ -20,6 +21,11 @@ export type TeamTask = {
 }
 export type SidebarTeam = { squad: Squad; saved: boolean; tasks: TeamTask[] }
 type Conversations = Readonly<Record<string, Conversation>>
+const NO_RUNS: Readonly<Record<string, SquadRun>> = {}
+
+export function confirmedTeamRuns({ rpc, teamSidebarRuns }: Pick<CoreState, 'rpc' | 'teamSidebarRuns'>): Readonly<Record<string, SquadRun>> {
+  return rpc && teamSidebarRuns ? teamSidebarRuns : NO_RUNS
+}
 
 export function isCurrentTeamRun(task: Task, run: SquadRun): boolean {
   if (run.taskId !== task.id || run.squad.id !== task.squadId) return false
@@ -44,9 +50,10 @@ function workConversation(task: Task, run: SquadRun, work: SquadWork, conversati
 // Notifications may have changed the task, assignment or chat since the row was drawn.
 export function teamChatOnHost(host: HostKey, taskId: string, runId: string, link: TeamChatLink): boolean {
   if (hostOf(taskId) !== host || hostOf(link.id) !== host) return false
-  const { tasks, squadRuns, conversations } = coreOf(host).getState()
+  const state = coreOf(host).getState()
+  const { tasks, conversations } = state
   const task = tasks[taskId]
-  const run = latestSquadRun(taskId, squadRuns)
+  const run = latestSquadRun(taskId, confirmedTeamRuns(state))
   if (!task || run?.id !== runId || !isCurrentTeamRun(task, run) || !run.squad.members.some(({ id }) => id === link.memberId)) return false
   if (!link.workId) return link.memberId === run.squad.leaderId && leadConversation(task, run, conversations)?.id === link.id
   const work = run.works.find(({ id, memberId }) => id === link.workId && memberId === link.memberId)

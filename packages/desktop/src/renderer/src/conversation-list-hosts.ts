@@ -5,7 +5,7 @@ import { attentionSummaryMode } from './attention-summaries'
 import { agentGroupRowScope, arrangeAgentGroups, type AgentGroupSection } from './conversation-agent-groups'
 import { arrangeItems, compareGroups, compareItems, conversationItem, discussionItem, groupPriority, itemArchived, itemConversation, itemFamilies, itemMatches, itemPinned, itemPriorities, itemShown, mergePriorities, taskItem, type ItemGroup, type ItemPriorities, type ListItem, type OpenTodos } from './conversation-list-items'
 import { listCandidate, pinnedAgentFamilies, pinnedAgentRows, visibleItems } from './conversation-list-lineage'
-import { isCurrentTeamRun, sidebarTeams, type SidebarTeam } from './conversation-teams'
+import { confirmedTeamRuns, isCurrentTeamRun, sidebarTeams, type SidebarTeam } from './conversation-teams'
 import { hostName } from './host-links'
 import type { HostPreferences } from './host-preferences'
 import type { CoreState } from './host-store'
@@ -42,7 +42,8 @@ export type ListState = {
 }
 
 export const listState = (s: CoreState, withTeams = false): ListState => ({
-  conversations: s.conversations, discussions: s.discussions, tasks: s.tasks, squadRuns: s.squadRuns, pullRequests: s.pullRequests, agentProfiles: s.agentProfiles,
+  conversations: s.conversations, discussions: s.discussions, tasks: s.tasks, squadRuns: withTeams ? confirmedTeamRuns(s) : s.squadRuns,
+  pullRequests: s.pullRequests, agentProfiles: s.agentProfiles,
   agentGroups: s.agentGroups, rpc: s.rpc, complete: s.attentionSummaryMode === 'complete', ...(withTeams && { squads: s.squads })
 })
 
@@ -50,10 +51,10 @@ export type ListPreferences = Pick<HostPreferences, 'pinnedAgentIds' | 'pinnedPr
 export const listPreferences = (p: HostPreferences): ListPreferences => ({ pinnedAgentIds: p.pinnedAgentIds, pinnedProjects: p.pinnedProjects, conversationSidebarOrder: p.conversationSidebarOrder, projectNames: p.projectNames })
 
 // What a host's core offers. One out of reach shows what it last had, so whatever it holds is taken
-// to be offered; with one host the list goes with its connection, as it did.
-export function listFeatures({ rpc, complete }: ListState, several: boolean): { discussions: boolean; tasks: boolean; profiles: boolean; homes: boolean } {
+// to be offered. Teams keeps its ordinary task rows as the fallback during a reconnect.
+export function listFeatures({ rpc, complete, squads }: ListState, several: boolean): { discussions: boolean; tasks: boolean; profiles: boolean; homes: boolean } {
   const has = (feature: string) => rpc ? rpc.features.includes(feature) : several
-  return { discussions: has('discussions'), tasks: rpc ? attentionSummaryMode(rpc) === 'complete' : several && complete, profiles: has('agent-profiles'), homes: has('agent-home') }
+  return { discussions: has('discussions'), tasks: rpc ? attentionSummaryMode(rpc) === 'complete' : (several || squads !== undefined) && complete, profiles: has('agent-profiles'), homes: has('agent-home') }
 }
 
 export type ListRows = { items: ListItem[]; projects: string[]; latestRuns: ReadonlyMap<string, SquadRun> }

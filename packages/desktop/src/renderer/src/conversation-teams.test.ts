@@ -3,6 +3,7 @@ import { Conversation, Squad, SquadMember, SquadRun, SquadWork, Task } from '@an
 import { arrangePart, listRows, type ListState } from './conversation-list-hosts'
 import { sidebarTeams, teamChatOnHost } from './conversation-teams'
 import { hostOf, registerHost, removeHost } from './hosts'
+import { fakeCore } from './test-two-hosts'
 
 const id = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`
 const lead = { id: id(1), name: 'Coordinator', agent: 'codex' }
@@ -121,7 +122,8 @@ describe('Teams sidebar', () => {
     const foreignOnly = chat(132, 'Foreign conversation', { squadRunId: surveyRun.id })
     foreign.setState({ conversations: { [foreignOnly.id]: foreignOnly } })
     const original = { ...surveyRun, works: [...surveyRun.works, work(27, extra.id, foreignOnly.id, 'running')] }
-    local.setState({ ...state, conversations: { ...state.conversations, [foreignOnly.id]: foreignOnly }, squadRuns: { [original.id]: original, [reviewRun.id]: reviewRun } })
+    local.setState({ ...state, conversations: { ...state.conversations, [foreignOnly.id]: foreignOnly },
+      rpc: fakeCore().rpc, teamSidebarRuns: { [original.id]: original, [reviewRun.id]: reviewRun } })
     const link = { id: main.id, memberId: worker.id, workId: assigned.id }
     try {
       expect(hostOf(foreignOnly.id)).toBe(otherHost)
@@ -131,9 +133,9 @@ describe('Teams sidebar', () => {
       expect(teamChatOnHost(host, survey.id, original.id, { ...link, memberId: extra.id })).toBe(false)
       expect(teamChatOnHost(host, survey.id, original.id, { id: foreignOnly.id, memberId: extra.id, workId: id(27) })).toBe(false)
       expect(teamChatOnHost(host, review.id, original.id, link)).toBe(false)
-      local.setState({ squadRuns: { [original.id]: { ...original, works: [{ ...assigned, conversationId: second.id }] } } })
+      local.setState({ teamSidebarRuns: { [original.id]: { ...original, works: [{ ...assigned, conversationId: second.id }] } } })
       expect(teamChatOnHost(host, survey.id, original.id, link)).toBe(false)
-      local.setState({ conversations: { ...state.conversations, [main.id]: { ...free, id: main.id } }, squadRuns: { [original.id]: original } })
+      local.setState({ conversations: { ...state.conversations, [main.id]: { ...free, id: main.id } }, teamSidebarRuns: { [original.id]: original } })
       expect(teamChatOnHost(host, survey.id, original.id, link)).toBe(false)
     } finally {
       removeHost(host)

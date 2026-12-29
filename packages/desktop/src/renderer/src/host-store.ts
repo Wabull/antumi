@@ -61,6 +61,8 @@ export type CoreState = {
   agentMemoryProblems: Record<string, string>
   squads: Record<string, Squad>
   squadRuns: Record<string, SquadRun>
+  // The Teams sidebar uses the current connection's active-run read, separate from task history.
+  teamSidebarRuns: Readonly<Record<string, SquadRun>> | null
   discussions: Record<string, Discussion>
   discussionPresets: DiscussionPreset[]
   // The plugins core runs, as it last said; null until it does, or on a core without them.
@@ -154,6 +156,7 @@ export const createHostStore = (): HostStore => create<CoreState>()(() => ({
   agentMemoryProblems: {},
   squads: {},
   squadRuns: {},
+  teamSidebarRuns: null,
   discussions: {},
   discussionPresets: [],
   plugins: null,
