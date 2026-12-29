@@ -1,26 +1,25 @@
-import { squadWorkActive, type Conversation, type Squad, type SquadMember, type SquadRun, type SquadWork, type Task } from '@antumi/protocol'
+import { squadWorkActive, type AgentProfile, type Conversation, type Squad, type SquadMember, type SquadRun, type SquadWork, type Task } from '@antumi/protocol'
 import type { HostKey } from '../../shared/backend-location'
+import { agentHome } from './agent-home'
+import { conversationItem, itemMatches, taskItem } from './conversation-list-items'
 import type { CoreState } from './host-store'
 import { coreOf, hostOf } from './hosts'
 import { getLanguage } from './i18n'
+import type { MessageHits } from './message-hits'
 import { orderedWorks } from './squad-progress'
 import { latestSquadRun } from './work-activity'
 
-type TeamChatLink = { id: string; memberId: string; workId?: string }
-export type TeamChat = TeamChatLink & { title: string | null; active: boolean; currentAssignment: boolean }
-type TeamWork = { id: string; state: SquadWork['state']; chat: TeamChat | null }
-type TeamMember = Pick<SquadMember, 'id' | 'name' | 'capability'> & { runOnly: boolean; works: TeamWork[] }
-export type TeamTask = {
-  id: string
-  runId: string
-  title: string
-  state: SquadRun['state']
-  lead: { member: TeamMember; chat: TeamChat | null } | null
-  members: TeamMember[]
-  primaryChatId: string | null
-}
-export type SidebarTeam = { squad: Squad; saved: boolean; tasks: TeamTask[] }
+type TeamAssignment = { work: SquadWork; member: SquadMember; chat: Conversation | null }
+export type TeamTask = { id: string; runId: string; chat: Conversation; assignments: TeamAssignment[] }
+export type SidebarTeam = { squad: Squad; home: Conversation | null; tasks: TeamTask[] }
 type Conversations = Readonly<Record<string, Conversation>>
+type TeamState = {
+  squads: Readonly<Record<string, Squad>>
+  tasks: Readonly<Record<string, Task>>
+  conversations: Conversations
+  agentProfiles: Readonly<Record<string, AgentProfile>>
+  rpc: CoreState['rpc']
+}
 const NO_RUNS: Readonly<Record<string, SquadRun>> = {}
 
 export function confirmedTeamRuns({ rpc, teamSidebarRuns }: Pick<CoreState, 'rpc' | 'teamSidebarRuns'>): Readonly<Record<string, SquadRun>> {
@@ -35,59 +34,76 @@ export function isCurrentTeamRun(task: Task, run: SquadRun): boolean {
   return task.status === 'review' ? run.state === 'review' : task.status === 'running' && (run.state === 'running' || run.state === 'paused')
 }
 
-function leadConversation(task: Task, run: SquadRun, conversations: Conversations): Conversation | undefined {
+function leadHome(state: TeamState, squad: Squad): Conversation | null {
+  const lead = squad.members.find(({ id }) => id === squad.leaderId)
+  const profile = lead?.profileId ? state.agentProfiles[lead.profileId] : undefined
+  if (!profile || (state.rpc && !state.rpc.features.includes('agent-home'))) return null
+  const home = agentHome(profile, state.conversations)
+  return home && !home.taskId && !home.squadRunId && (!home.profile || home.profile.id === profile.id) ? home : null
+}
+
+export function teamHomeOnHost(host: HostKey, squadId: string, chatId: string): boolean {
+  if (hostOf(squadId) !== host || hostOf(chatId) !== host) return false
+  const state = coreOf(host).getState()
+  const squad = state.squads[squadId]
+  return squad?.archivedAt === null && leadHome(state, squad)?.id === chatId
+}
+
+function taskChat(task: Task, run: SquadRun, conversations: Conversations): Conversation | undefined {
   if (!run.leaderConversationId || run.leaderConversationId !== task.conversationId) return
   const chat = conversations[run.leaderConversationId]
   if (chat?.taskId === task.id && !chat.squadRunId) return chat
 }
 
-function workConversation(task: Task, run: SquadRun, work: SquadWork, conversations: Conversations): Conversation | undefined {
-  if (!task.conversationId || !work.conversationId || work.conversationId === task.conversationId) return
+function workChat(task: Task, run: SquadRun, work: SquadWork, conversations: Conversations): Conversation | null {
+  if (!work.conversationId || work.conversationId === task.conversationId) return null
   const chat = conversations[work.conversationId]
-  if (chat?.squadRunId === run.id && (chat.taskId == null || chat.taskId === task.id)) return chat
+  return chat?.squadRunId === run.id && (chat.taskId == null || chat.taskId === task.id) ? chat : null
 }
+
+type TeamChatLink = { memberId: string; workId: string }
 
 // Notifications may have changed the task, assignment or chat since the row was drawn.
-export function teamChatOnHost(host: HostKey, taskId: string, runId: string, link: TeamChatLink): boolean {
-  if (hostOf(taskId) !== host || hostOf(link.id) !== host) return false
+export function teamChatOnHost(host: HostKey, squadId: string, teamTask: Pick<TeamTask, 'id' | 'runId'>, chatId: string, link?: TeamChatLink): boolean {
+  if (hostOf(squadId) !== host || hostOf(teamTask.id) !== host || hostOf(chatId) !== host) return false
   const state = coreOf(host).getState()
-  const { tasks, conversations } = state
-  const task = tasks[taskId]
-  const run = latestSquadRun(taskId, confirmedTeamRuns(state))
-  if (!task || run?.id !== runId || !isCurrentTeamRun(task, run) || !run.squad.members.some(({ id }) => id === link.memberId)) return false
-  if (!link.workId) return link.memberId === run.squad.leaderId && leadConversation(task, run, conversations)?.id === link.id
-  const work = run.works.find(({ id, memberId }) => id === link.workId && memberId === link.memberId)
-  return work !== undefined && workConversation(task, run, work, conversations)?.id === link.id
+  const task = state.tasks[teamTask.id]
+  const run = latestSquadRun(teamTask.id, confirmedTeamRuns(state))
+  if (state.squads[squadId]?.archivedAt !== null || !task || run?.id !== teamTask.runId
+      || run.squad.id !== squadId || run.state === 'paused' || !isCurrentTeamRun(task, run)) return false
+  const lead = taskChat(task, run, state.conversations)
+  if (!lead) return false
+  if (!link) return lead.id === chatId
+  return assignments(task, run, state.conversations).some(({ chat, work }) =>
+    chat?.id === chatId && work.id === link.workId && work.memberId === link.memberId)
 }
 
-export function sidebarTeams({ squads, tasks, conversations }: {
-  squads: Readonly<Record<string, Squad>>
-  tasks: Readonly<Record<string, Task>>
-  conversations: Conversations
-}, runs: ReadonlyMap<string, SquadRun>, query: string, sort: 'recent' | 'created' | 'title'): SidebarTeam[] {
+export function sidebarTeams(state: TeamState, runs: ReadonlyMap<string, SquadRun>, query: string, sort: 'recent' | 'created' | 'title', hits: MessageHits | null = null): SidebarTeam[] {
   const teams = new Map<string, SidebarTeam>()
-  for (const squad of Object.values(squads)) {
-    if (squad.archivedAt === null) teams.set(squad.id, { squad, saved: true, tasks: [] })
+  for (const squad of Object.values(state.squads)) {
+    if (squad.archivedAt === null) teams.set(squad.id, { squad, home: leadHome(state, squad), tasks: [] })
   }
+  const { tasks, conversations } = state
   const needle = query.toLowerCase()
-  const matches = (text: string | null | undefined) => !!text?.toLowerCase().includes(needle)
-  const named = (squad: Squad) => matches(squad.name) || squad.members.some((member) => matches(member.name))
+  const matches = (name: string | undefined) => !!name?.toLowerCase().includes(needle)
+  const chatMatches = (chat: Conversation | null) => chat && (itemMatches(conversationItem(chat), query) || hits?.get(chat.id)?.snippet !== undefined)
+  const named = new Set(query ? [...teams.values()].filter(({ squad, home }) =>
+    matches(squad.name) || matches(squad.members.find(({ id }) => id === squad.leaderId)?.name) || chatMatches(home)).map(({ squad }) => squad.id) : [])
   const ordered = [...runs.values()].sort((a, b) => sort === 'title'
     ? (tasks[a.taskId]?.title ?? '').localeCompare(tasks[b.taskId]?.title ?? '', getLanguage())
     : sort === 'created' ? b.createdAt - a.createdAt : b.updatedAt - a.updatedAt)
   for (const run of ordered) {
+    const team = teams.get(run.squad.id)
     const task = tasks[run.taskId]
-    if (!task || !isCurrentTeamRun(task, run)) continue
-    const saved = squads[run.squad.id]
-    const squad = saved ?? run.squad
-    const entry = teamTask(run, task, saved, conversations)
-    if (query && !named(squad) && !matches(task.title) && !matches(entry.lead?.member.name) && !matches(entry.lead?.chat?.title) && !entry.members.some((member) =>
-      matches(member.name) || member.works.some((work) => matches(work.chat?.title)))) continue
-    const team = teams.get(squad.id) ?? { squad, saved: Boolean(saved), tasks: [] }
-    team.tasks.push(entry)
-    teams.set(squad.id, team)
+    if (!team || !task || run.state === 'paused' || !isCurrentTeamRun(task, run)) continue
+    const chat = taskChat(task, run, conversations)
+    if (!chat) continue
+    const works = assignments(task, run, conversations)
+    if (query && !named.has(team.squad.id) && !itemMatches(taskItem(task, chat), query) && !chatMatches(chat)
+      && !works.some(({ member, chat }) => matches(member.name) || chatMatches(chat))) continue
+    team.tasks.push({ id: task.id, runId: run.id, chat, assignments: works })
   }
-  return [...teams.values()].filter((team) => !query || team.tasks.length > 0 || named(team.squad))
+  return [...teams.values()].filter(({ squad, tasks }) => !query || tasks.length > 0 || named.has(squad.id))
     .sort((a, b) => a.squad.name.localeCompare(b.squad.name, getLanguage()))
 }
 
@@ -109,30 +125,12 @@ function currentAssignments(works: readonly SquadWork[]): Set<string> {
   return current
 }
 
-function teamTask(run: SquadRun, task: Task, saved: Squad | undefined, conversations: Conversations): TeamTask {
-  const savedIds = new Set(saved?.members.map(({ id }) => id))
-  const runIds = new Set(run.squad.members.map(({ id }) => id))
-  const current = currentAssignments(run.works)
-  const linked = (chat: Conversation | undefined, memberId: string, ownsChat: boolean, working: boolean, workId?: string): TeamChat | null => {
-    if (!chat) return null
-    return { id: chat.id, memberId, workId, title: chat.title, currentAssignment: ownsChat,
-      active: ownsChat && working && run.state === 'running' && Boolean(chat.sessionId) && chat.chat?.turn === 'running' }
-  }
-  const works = new Map<string, TeamWork[]>()
-  const { open, ended } = orderedWorks(run.works)
-  for (const work of [...open, ...ended]) {
-    if (!runIds.has(work.memberId)) continue
-    const memberWorks = works.get(work.memberId) ?? []
-    memberWorks.push({ id: work.id, state: work.state,
-      chat: linked(workConversation(task, run, work, conversations), work.memberId, current.has(work.id), work.state === 'running', work.id) })
-    works.set(work.memberId, memberWorks)
-  }
-  const roster = [...run.squad.members, ...(saved?.members.filter(({ id }) => !runIds.has(id)) ?? [])]
-  const members = roster.map(({ id, name, capability }): TeamMember => ({
-    id, name, capability, runOnly: saved !== undefined && !savedIds.has(id), works: works.get(id) ?? []
-  }))
-  const lead = members.find((member) => member.id === run.squad.leaderId)
-  return { id: task.id, title: task.title, primaryChatId: task.conversationId, runId: run.id, state: run.state,
-    lead: lead ? { member: lead, chat: linked(leadConversation(task, run, conversations), lead.id, true, true) } : null,
-    members: members.filter((member) => member.id !== run.squad.leaderId) }
+function assignments(task: Task, run: SquadRun, conversations: Conversations): TeamAssignment[] {
+  if (run.state !== 'running') return []
+  const members = new Map(run.squad.members.map((member) => [member.id, member]))
+  const owners = currentAssignments(run.works)
+  return orderedWorks(run.works).open.flatMap((work) => {
+    const member = members.get(work.memberId)
+    return member ? [{ work, member, chat: owners.has(work.id) ? workChat(task, run, work, conversations) : null }] : []
+  })
 }

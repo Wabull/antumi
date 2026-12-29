@@ -4949,18 +4949,11 @@
     "conversationInspector": "Inspetor de conversa"
   },
   "ConversationTeams": {
-    "taskCount": "{count, plural, one {# tarefa} other {# tarefas}}",
     "noMatch": "Nenhuma equipe encontrada",
     "noTeams": "Nenhuma equipe nos computadores exibidos",
-    "noTasks": "Nenhuma tarefa de equipe ativa",
-    "savedRoster": "Membros salvos",
-    "savedMember": "Salvo",
-    "runOnly": "Só nesta execução",
-    "runRoster": "Membros da execução",
-    "leadChat": "Conversa da liderança",
-    "assignmentChat": "Conversa da atribuição",
+    "homeUnavailable": "Conversa inicial da liderança indisponível",
+    "workToggle": "Trabalho de {name}",
     "noChat": "Sem conversa vinculada",
-    "noAssignments": "Sem atribuições",
     "otherChats": "Outras conversas"
   },
   "ConversationPeek": {

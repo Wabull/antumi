@@ -5,7 +5,7 @@ import { shallow } from 'zustand/shallow'
 import { ConversationSort, type Conversation, type ItemOrigin, type LineageNode, type OriginKind } from '@antumi/protocol'
 import { markConversationsRead, openBeside, perform, selectConversation, selectTask, useCore, useSplitPanes } from '../core-store'
 import { useWindow } from '../window-store'
-import { arrangeItems, compareItems, discussionItem, GROUP_LIMIT, itemArchived, itemConversation, itemOrigin, itemSourceKey, itemTitle, mergePriorities, shownFamilies, shownRows, sortItems, type ItemGroup, type ListItem } from '../conversation-list-items'
+import { arrangeItems, compareItems, conversationItem, discussionItem, GROUP_LIMIT, itemArchived, itemConversation, itemOrigin, itemSourceKey, itemTitle, mergePriorities, shownFamilies, shownRows, sortItems, type ItemGroup, type ListItem } from '../conversation-list-items'
 import { overviewShown, useOpenTodos } from '../conversation-todos'
 import { agentGroupRowScope } from '../conversation-agent-groups'
 import { foldedChildren, originSource, type OriginTarget } from '../conversation-list-lineage'
@@ -31,7 +31,7 @@ import { hasPrimaryModifier } from '../shortcut-keys'
 import { setHostPreference, useHostPreferences, type HostPreferences } from '../host-preferences'
 import { CONVERSATION_DENSITIES, CONVERSATION_GROUPS, CONVERSATION_KINDS, CONVERSATION_SORTS, CONVERSATION_VIEWS, setPreference, usePreferences, type Preferences } from '../preferences'
 import { archiveConversations, beginHandoff, ConversationContextMenu, deleteConversations, newConversation, newConversationInProject } from './ConversationActions'
-import { ConversationListRow, sortableProps, type RowActions } from './ConversationListRow'
+import { ConversationListRow, sortableProps, type RowActions, type RowProps } from './ConversationListRow'
 import { ConversationAgentGroups } from './ConversationAgentGroups'
 import { ConversationTeams } from './ConversationTeams'
 import { PinnedAgentSection } from './PinnedAgentSection'
@@ -732,25 +732,28 @@ export const ConversationList = memo(function ConversationList() {
     toggleFamily
   })
 
-  // A family's root carries its fold for keyboards beside the row, never inside it: the row is a button
-  // too. It stays out of sight, and shows its focus on the counts the mouse clicks.
-  const row = (host: HostKey, item: ListItem, { heading, markOf, origin, orderScope, apart, project, projectTarget, underAgent, relation, child, family }: RowPlace) => {
+  const listRow = (host: HostKey, item: ListItem, { heading, markOf, origin, underAgent, relation, family, orderScope, project }: RowPlace,
+    extra?: Pick<RowProps, 'teamName' | 'canOpen'>) => {
     const state = stateOf(host)
     const conversation = itemConversation(item)
     const front = item.kind === 'conversation' ? section === 'conversations' && selected === item.id
       : item.kind === 'discussion' ? section === 'discussions' && selectedDiscussion === item.id
       : section === 'tasks' && selectedTask === item.id
     const pane = item.kind === 'conversation' && panes?.includes(item.id) ? panes.indexOf(item.id) + 1 : undefined
-    const interrupted = interruptedHost(host)
+    return <ConversationListRow host={host} item={item} heading={heading} mark={markOf(host)} interrupted={interruptedHost(host)} now={now} language={getLanguage()}
+      current={front} renaming={renamingId === item.id} menuOpen={menu?.id === item.id} pane={pane}
+      origin={relation || !state ? null : originSource(origin, state.conversations, state.tasks)?.label ?? null} relation={relation}
+      family={family?.node} expanded={family?.expanded ?? false} underAgent={underAgent ?? false} orderScope={orderScope} project={project}
+      query={needle} hit={searching && conversation ? messageHits.of(host)?.get(conversation.id) : undefined} actions={actions} {...extra} />
+  }
+  // A family's keyboard fold sits beside its chat button.
+  const row = (host: HostKey, item: ListItem, place: RowPlace) => {
+    const { family, child, orderScope, apart, projectTarget } = place
     const toggle = () => toggleFamily(host, item.id)
     return <li key={item.id} className={family ? 'conversation-family' : child ? 'conversation-family-child' : undefined}
       onKeyDown={family || child ? familyKeys(family ? { expanded: family.expanded, toggle } : null) : undefined}
       {...(orderScope && sidebarDrag.target({ host, scope: orderScope, id: item.id, project: projectTarget }, apart))}>
-      <ConversationListRow host={host} item={item} heading={heading} mark={markOf(host)} interrupted={interrupted} now={now} language={getLanguage()}
-        current={front} renaming={renamingId === item.id} menuOpen={menu?.id === item.id} pane={pane}
-        origin={relation || !state ? null : originSource(origin, state.conversations, state.tasks)?.label ?? null} relation={relation}
-        family={family?.node} expanded={family?.expanded ?? false} underAgent={underAgent ?? false} orderScope={orderScope} project={project}
-        query={needle} hit={searching && conversation ? messageHits.of(host)?.get(conversation.id) : undefined} actions={actions} />
+      {listRow(host, item, place)}
       {family && <button type="button" className="conversation-family-toggle" aria-expanded={family.expanded} aria-label={t('ConversationList.familyToggle', { value1: itemTitle(item) })} onClick={toggle} />}
     </li>
   }
@@ -809,7 +812,7 @@ export const ConversationList = memo(function ConversationList() {
     const host = hostOf(family.item.id)
     return host && row(host, family.item, { heading: 'none', markOf: rowMark, origin: family.origin, ...byHand(group, host) })
   })}</ul>
-  const count = groupedByProfile ? profileCount : rowCount + sum((part) => part.teamTaskRows)
+  const count = groupedByProfile ? profileCount : rowCount + sum((part) => part.teamRows)
 
   return (
     <nav ref={sidebar} className="conversation-list" data-density={density} aria-label={t('ConversationList.conversations')}>
@@ -845,15 +848,22 @@ export const ConversationList = memo(function ConversationList() {
         </p>
       )}
       <div id="sidebar-conversations" className="sidebar-section-content">
+      {showTeams && <>
+        <ConversationTeams teams={teams} current={section === 'tasks' ? selectedTask : null} memberChat={selectedMemberChat}
+          query={needle} hitsOf={messageHits.of}
+          homeRow={(host, home, name, canOpen) => listRow(host, conversationItem(home),
+            { heading: 'none', markOf: rowMark, origin: null, underAgent: true }, { teamName: name, canOpen })}
+          taskRow={(host, id, canOpen) => {
+            const item = itemById(id)
+            return item?.kind === 'task' && listRow(host, item, { heading: 'none', markOf: rowMark, origin: null }, { canOpen })
+          }} />
+        {(agents.length > 0 || discussions.length > 0 || visibleCount > 0 || archived.length > 0)
+          && <h3 className="conversation-group-title">{t('ConversationTeams.otherChats')}</h3>}
+      </>}
       <PinnedAgentSection agents={agents} searching={searching} current={section === 'conversations' ? selected : null} now={now} markOf={rowMark} interrupted={interruptedHost}
         // The agent's own row says which computer for all under it.
         rows={(entry) => entry.families.flatMap((family) => familyRows(entry.host, family, { heading: 'none', markOf: () => null, underAgent: true }))} />
       <PinnedDiscussionSection discussions={discussions} searching={searching} current={section === 'discussions' ? selectedDiscussion : null} now={now} markOf={rowMark} interrupted={interruptedHost} tree={!groupedByProfile} />
-      {showTeams && <>
-        <ConversationTeams teams={teams} current={section === 'tasks' ? selectedTask : null} memberChat={selectedMemberChat}
-          searching={searching} markOf={rowMark} interrupted={interruptedHost} />
-        {(visibleCount > 0 || archived.length > 0) && <h3 className="conversation-group-title">{t('ConversationTeams.otherChats')}</h3>}
-      </>}
       {sum((part) => part.held) === 0 || (!searching && visibleCount === 0 && sum((part) => part.putAway) === 0) ? sectioned ? null : <p className="task-list-empty">{kinds === 'discussions' ? t('ConversationList.noGroupChatsYet') : kinds === 'tasks' ? t('ConversationList.noStartedTasksYet') : t('ConversationList.noConversationsYetClickAtTheTopRight')}</p> :
         visibleCount === 0 && archived.length === 0 ? sectioned ? null : messageHits.settled && <p className="task-list-empty">{tr('ConversationList.noConversationsMatch', { needle: needle })}</p> :
         groups.filter((group) => !groupedByProfile || group.label !== null).map((group) => {

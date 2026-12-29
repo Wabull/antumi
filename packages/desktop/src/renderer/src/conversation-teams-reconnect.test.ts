@@ -64,24 +64,24 @@ function arrange(host: HostKey, query = '', hits: MessageHits | null = null, kin
 }
 
 function canOpen(host: HostKey, { task, run, work }: Snapshot) {
-  return work.conversationId !== null && teamChatOnHost(host, task.id, run.id, { id: work.conversationId, memberId: work.memberId, workId: work.id })
+  return work.conversationId !== null && teamChatOnHost(host, run.squad.id, { id: task.id, runId: run.id }, work.conversationId,
+    { memberId: work.memberId, workId: work.id })
 }
 
 function view(host: HostKey, snapshot: Snapshot) {
   const part = arrange(host)
   const tree = part.teams.flatMap(({ tasks }) => tasks).find(({ id }) => id === snapshot.task.id)
-  const links = tree?.members.flatMap(({ works }) => works.flatMap(({ chat }) => chat ? [chat] : [])) ?? []
+  const links = tree?.assignments.flatMap(({ work, chat }) => chat ? [{ work, chat }] : []) ?? []
   const ordinaryTask = part.groups.flatMap(({ items }) => items).find(({ id }) => id === snapshot.task.id)
   return {
     ordinaryTaskTitle: ordinaryTask?.kind === 'task' ? ordinaryTask.task.title : null,
     canOpen: canOpen(host, snapshot),
-    actionableWork: links.map(({ workId }) => workId),
-    currentWork: links.filter(({ currentAssignment }) => currentAssignment).map(({ workId }) => workId),
-    workWithActivity: links.filter(({ active }) => active).map(({ workId }) => workId)
+    currentWork: links.map(({ work }) => work.id),
+    workWithActivity: links.filter(({ chat }) => chat.sessionId && chat.chat?.turn === 'running').map(({ work }) => work.id)
   }
 }
 
-const unconfirmed = (title: string) => ({ ordinaryTaskTitle: title, canOpen: false, actionableWork: [], currentWork: [], workWithActivity: [] })
+const unconfirmed = (title: string) => ({ ordinaryTaskTitle: title, canOpen: false, currentWork: [], workWithActivity: [] })
 
 describe('Teams sidebar on reconnect', () => {
   const stop: (() => void)[] = []

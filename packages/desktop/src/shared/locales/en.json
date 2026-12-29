@@ -4949,18 +4949,11 @@
     "conversationInspector": "Conversation inspector"
   },
   "ConversationTeams": {
-    "taskCount": "{count, plural, one {# task} other {# tasks}}",
     "noMatch": "No matching teams",
     "noTeams": "No teams on the shown computers",
-    "noTasks": "No active team tasks",
-    "savedRoster": "Saved roster",
-    "savedMember": "Saved",
-    "runOnly": "Run only",
-    "runRoster": "Run roster",
-    "leadChat": "Lead chat",
-    "assignmentChat": "Assignment chat",
+    "homeUnavailable": "Lead Home unavailable",
+    "workToggle": "Work for {name}",
     "noChat": "No linked chat",
-    "noAssignments": "No assignments",
     "otherChats": "Other chats"
   },
   "ConversationPeek": {

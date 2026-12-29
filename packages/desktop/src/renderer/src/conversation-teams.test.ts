@@ -1,27 +1,20 @@
 import { describe, expect, it } from 'vitest'
-import { Conversation, Squad, SquadMember, SquadRun, SquadWork, Task } from '@antumi/protocol'
+import { AgentProfile, Squad, SquadRun, SquadWork, Task } from '@antumi/protocol'
 import { arrangePart, listRows, type ListState } from './conversation-list-hosts'
-import { sidebarTeams, teamChatOnHost } from './conversation-teams'
+import { sidebarTeams, teamChatOnHost, teamHomeOnHost } from './conversation-teams'
 import { hostOf, registerHost, removeHost } from './hosts'
-import { fakeCore } from './test-two-hosts'
+import { byId, chat, fakeCore, task, uuid as id } from './test-two-hosts'
 
-const id = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`
-const lead = { id: id(1), name: 'Coordinator', agent: 'codex' }
+const lead = { id: id(1), name: 'Coordinator', agent: 'codex', profileId: id(7) }
 const worker = { id: id(2), name: 'Worker', agent: 'codex', profileId: id(8), capability: 'develop' }
-const extra = { ...worker, id: id(3), name: 'Worker 2' }
-const squad = Squad.parse({ id: id(11), name: 'Survey team', members: [lead, worker], leaderId: lead.id, createdAt: 1, updatedAt: 1, archivedAt: null })
+const extra = { ...worker, id: id(3), name: 'Second worker' }
+const roster = { ...worker, id: id(4), name: 'Idle roster member' }
+const squad = Squad.parse({ id: id(11), name: 'Survey team', members: [lead, worker, roster], leaderId: lead.id, createdAt: 1, updatedAt: 1, archivedAt: null })
 const idle = Squad.parse({ ...squad, id: id(12), name: 'Back office' })
-const makeTask = (n: number, title: string) => Task.parse({
-  id: id(n), squadId: squad.id, conversationId: id(n + 10), title, status: 'running', details: '', agent: 'codex',
-  repos: [{ path: '/work', worktreePath: null, branch: null }],
-  dependsOn: [], createdAt: n, updatedAt: n
-})
-const survey = makeTask(100, 'Window takeoff')
-const review = makeTask(101, 'Change order signatures')
-const chat = (n: number, title: string, fields: Partial<Conversation>) => Conversation.parse({
-  id: id(n), title, titleLocked: true, agent: 'codex', workspacePath: '/work', projectPaths: ['/work'], managedWorkspace: false,
-  sessionId: 'test-session', chat: { turn: 'running' }, createdAt: n, updatedAt: n, ...fields
-})
+const profile = AgentProfile.parse({ id: lead.profileId, name: lead.name, agent: 'codex', capability: 'develop', createdAt: 1, updatedAt: 1, archivedAt: null, homeConversationId: id(140) })
+const home = chat(140, 'Coordinator Home', { agent: 'codex', profile, pinnedAt: 1 })
+const survey = task(100, 'Window takeoff', { squadId: squad.id, conversationId: id(110), status: 'running' })
+const secondTask = task(101, 'Change order signatures', { squadId: squad.id, conversationId: id(111), status: 'running' })
 const work = (n: number, memberId: string, conversationId: string | null, state: SquadWork['state']) => SquadWork.parse({
   id: id(n), memberId, conversationId, capability: 'develop', state, instruction: 'Assignment contents',
   result: null, error: null, delivered: false, createdAt: n, updatedAt: n
@@ -31,155 +24,159 @@ const run = (n: number, task: Task, works: SquadWork[], addMember = false) => Sq
   leaderConversationId: task.conversationId, state: 'running', works, allowBypass: false, permissionMode: 'ask',
   summary: 'Run contents', createdAt: n, updatedAt: n
 })
-const assigned = work(21, worker.id, id(120), 'running')
+const assigned = work(21, worker.id, id(120), 'awaiting')
 const queued = work(22, extra.id, null, 'queued')
 const temporary = work(23, extra.id, id(121), 'running')
 const otherAssignment = work(24, worker.id, id(122), 'running')
-const surveyRun = run(201, survey, [assigned, queued, temporary], true)
-const reviewRun = run(200, review, [otherAssignment])
-const runs = new Map([[survey.id, surveyRun], [review.id, reviewRun]])
+const history = work(26, roster.id, id(123), 'completed')
+const surveyRun = run(201, survey, [assigned, queued, temporary, history], true)
+const secondRun = run(200, secondTask, [otherAssignment])
+const runs = new Map([[survey.id, surveyRun], [secondTask.id, secondRun]])
 const leadChat = chat(110, 'Survey lead', { taskId: survey.id })
-const reviewChat = chat(111, 'Review lead', { taskId: review.id, pinnedAt: 1 })
-const main = chat(120, 'Verify openings', { squadRunId: surveyRun.id })
-const second = chat(121, 'Check schedule', { squadRunId: surveyRun.id, chat: { turn: 'idle' } })
-const other = chat(122, 'Read issue', { squadRunId: reviewRun.id, sessionId: null })
-const free = chat(130, 'Verify openings', { sessionId: null })
+const secondLead = chat(111, 'Second lead', { taskId: secondTask.id, pinnedAt: 1 })
+const main = chat(120, 'Verify openings', { squadRunId: surveyRun.id, sessionId: 'approval-session',
+  chat: { turn: 'awaiting', request: { kind: 'approval', requestId: 'approve', tool: 'test', title: 'Approve the check', decisions: ['allow', 'deny'], open: 1 } } })
+const second = chat(121, 'Check schedule', { squadRunId: surveyRun.id })
+const other = chat(122, 'Read issue', { squadRunId: secondRun.id })
+const previous = chat(123, 'Old assignment', { squadRunId: surveyRun.id })
+const free = chat(130, 'Verify openings', { agent: 'codex', profile: home.profile })
 const child = chat(131, 'Delegated side chat', { parentConversationId: leadChat.id })
+const rpc = fakeCore({}, ['agent-home', 'agent-profiles', 'squads', 'task-conversation-summaries']).rpc
 const state = {
-  conversations: Object.fromEntries([leadChat, reviewChat, main, second, other, free, child].map((entry) => [entry.id, entry])),
-  tasks: { [survey.id]: survey, [review.id]: review },
-  squads: { [squad.id]: squad, [idle.id]: idle }
+  conversations: byId(home, leadChat, secondLead, main, second, other, previous, free, child),
+  tasks: byId(survey, secondTask),
+  squads: byId(squad, idle),
+  agentProfiles: byId(profile),
+  rpc
 }
-const project = (query = '', changes = state, latest = runs) => sidebarTeams(changes, latest, query, 'recent')
+const project = (query = '', changes: Parameters<typeof sidebarTeams>[0] = state, latest = runs) => sidebarTeams(changes, latest, query, 'recent')
 const surveyTree = (teams: ReturnType<typeof project>) => teams.flatMap(({ tasks }) => tasks).find(({ id }) => id === survey.id)
+const rebased = { ...survey, attempts: [{ reason: null, branches: [], at: 202 }] }
 
 describe('Teams sidebar', () => {
-  it('keeps concurrent runs, exact chat links and a run-only member with the same saved profile apart', () => {
+  it('uses the exact Home for each saved Team, including one with the same lead and no work', () => {
     const teams = project()
-    expect(teams.map((entry) => [entry.squad.id, entry.tasks.map(({ id, runId }) => [id, runId])])).toEqual([
-      [idle.id, []], [squad.id, [[survey.id, surveyRun.id], [review.id, reviewRun.id]]]
+    expect(teams.map(({ squad, home, tasks }) => [squad.id, home?.id, tasks.map(({ id, runId }) => [id, runId])])).toEqual([
+      [idle.id, home.id, []], [squad.id, home.id, [[survey.id, surveyRun.id], [secondTask.id, secondRun.id]]]
     ])
-    const [surveyTask, reviewTask] = teams[1]!.tasks
-    expect(surveyTask?.lead).toMatchObject({ member: { id: lead.id }, chat: { id: leadChat.id, active: true } })
-    expect(surveyTask?.members).toMatchObject([
-      { id: worker.id, runOnly: false, works: [{ id: assigned.id, chat: { id: main.id, active: true } }] },
-      { id: extra.id, runOnly: true, works: [{ id: queued.id, state: 'queued', chat: null }, { id: temporary.id, chat: { id: second.id, active: false } }] }
-    ])
-    expect(reviewTask?.members).toMatchObject([{ id: worker.id, works: [{ id: otherAssignment.id, chat: { id: other.id, active: false } }] }])
   })
 
-  it('uses titles for search and refuses contradictory run and chat identities', () => {
-    expect(project('Check schedule')[0]?.tasks.map(({ id }) => id)).toEqual([survey.id])
+  it('requires a saved Team, configured lead and matching Home summary', () => {
+    const withoutTeam = project('', { ...state, squads: byId(idle) })
+    expect(withoutTeam.map(({ squad }) => squad.id)).toEqual([idle.id])
+    const withoutLead = { ...squad, members: squad.members.map((member) => member.id === lead.id ? { ...member, profileId: undefined } : member) }
+    const sameName = { ...home, id: free.id }
+    const noHome = { ...profile, homeConversationId: undefined }
+    for (const changes of [
+      { squads: byId(withoutLead) },
+      { agentProfiles: byId(noHome) },
+      { agentProfiles: {} },
+      { conversations: byId(sameName, leadChat) },
+      { conversations: { ...state.conversations, [home.id]: { ...home, profile: { ...profile, id: worker.profileId } } } },
+      { rpc: fakeCore({}, ['squads']).rpc }
+    ]) {
+      expect(project('', { ...state, squads: byId(squad), ...changes })[0]?.home).toBeNull()
+    }
+  })
+
+  it('keeps concurrent assignments with the same profile separate and excludes idle and historical workers', () => {
+    const [surveyTask, otherTask] = project().find((entry) => entry.squad.id === squad.id)!.tasks
+    const linked = (task: typeof surveyTask) => task?.assignments.map(({ member, work, chat }) => [member.id, work.id, chat?.id ?? null])
+    expect(surveyTask?.chat.id).toBe(leadChat.id)
+    expect(linked(surveyTask)).toEqual([[worker.id, assigned.id, main.id], [extra.id, queued.id, null], [extra.id, temporary.id, second.id]])
+    expect(linked(otherTask)).toEqual([[worker.id, otherAssignment.id, other.id]])
+    expect(project(roster.name)).toEqual([])
+    expect(project(previous.title)).toEqual([])
+    expect(project(second.title)[0]?.tasks.map(({ id }) => id)).toEqual([survey.id])
     expect(project('Assignment contents')).toEqual([])
     expect(project('Run contents')).toEqual([])
-    const changes = {
-      ...state,
-      conversations: { ...state.conversations, [second.id]: { ...second, squadRunId: reviewRun.id } },
-      tasks: { ...state.tasks, [review.id]: { ...review, squadId: idle.id } }
-    }
-    const only = project('', changes).find((entry) => entry.squad.id === squad.id)?.tasks
-    expect(only?.map(({ id }) => id)).toEqual([survey.id])
-    expect(only?.[0]?.members[1]?.works[1]?.chat).toBeNull()
-    const cancelled = SquadRun.parse({ ...surveyRun, state: 'cancelled' })
-    expect(project('', state, new Map([[survey.id, cancelled]])).every((team) => team.tasks.length === 0)).toBe(true)
   })
 
-  it('keeps historical runs off the tree after Redo even while the old run is still cached', () => {
-    const historical = SquadRun.parse({ ...surveyRun, state: 'review' })
+  it('includes acceptance waits and excludes paused, terminal and Redo history', () => {
     const reviewed = { ...survey, status: 'review' as const }
-    const cached = new Map([[survey.id, historical], [review.id, reviewRun]])
-    const withSurvey = (task: Task) => ({ ...state, tasks: { ...state.tasks, [survey.id]: task } })
-    expect(surveyTree(project('', withSurvey(reviewed), cached))?.runId).toBe(historical.id)
-    const redone = Task.parse({ ...survey, status: 'pending', attempts: [{ reason: null, branches: [], at: 202 }] })
-    expect(surveyTree(project('', withSurvey(redone), cached))).toBeUndefined()
-    const starting = { ...redone, status: 'running' as const }
-    expect(surveyTree(project('', withSurvey(starting), runs))).toBeUndefined()
-    const fresh = run(203, starting, [work(25, worker.id, null, 'queued')])
-    expect(surveyTree(project('', withSurvey(starting), new Map([[survey.id, fresh]])))?.members[0]?.works)
-      .toMatchObject([{ id: id(25), state: 'queued', chat: null }])
+    const historical = { ...surveyRun, state: 'review' as const }
+    const withTask = (task: Task) => ({ ...state, tasks: byId(task, secondTask) })
+    const withRun = (run: SquadRun) => new Map([[survey.id, run], [secondTask.id, secondRun]])
+    expect(surveyTree(project('', withTask(reviewed), withRun(historical)))?.assignments).toEqual([])
+    expect(surveyTree(project('', state, withRun({ ...surveyRun, state: 'paused' })))).toBeUndefined()
+    expect(surveyTree(project('', state, withRun({ ...surveyRun, state: 'cancelled' })))).toBeUndefined()
+    expect(surveyTree(project('', withTask(rebased)))).toBeUndefined()
+    expect(surveyTree(project('', withTask(rebased), withRun(run(203, rebased, [queued], true))))?.assignments)
+      .toMatchObject([{ work: { id: queued.id }, chat: null }])
   })
 
-  it('requires a matching host-local summary for a member or lead link', () => {
-    const withSummary = (summary?: Conversation) => {
+  it('requires task and worker summaries to match their exact run identities', () => {
+    for (const summary of [undefined, { ...free, id: main.id }, { ...main, squadRunId: secondRun.id }, { ...main, taskId: secondTask.id }]) {
       const conversations = { ...state.conversations }
       if (summary) conversations[main.id] = summary
       else delete conversations[main.id]
-      return { ...state, conversations }
+      expect(surveyTree(project('', { ...state, conversations }))?.assignments.find(({ work }) => work.id === assigned.id)?.chat).toBeNull()
     }
-    for (const summary of [undefined, { ...free, id: main.id }, { ...main, squadRunId: reviewRun.id }, { ...main, taskId: review.id }]) {
-      expect(surveyTree(project('', withSummary(summary)))?.members[0]?.works[0]?.chat).toBeNull()
-    }
-    expect(surveyTree(project('', withSummary(main)))?.members[0]?.works[0]?.chat?.id).toBe(main.id)
-    const otherLead = { ...surveyRun, leaderConversationId: free.id }
-    expect(surveyTree(project('', state, new Map([[survey.id, otherLead]])))?.lead?.chat).toBeNull()
+    expect(surveyTree(project('', state, new Map([[survey.id, { ...surveyRun, leaderConversationId: free.id }]])))).toBeUndefined()
+    expect(surveyTree(project('', { ...state, tasks: byId({ ...survey, squadId: idle.id }, secondTask) }))).toBeUndefined()
   })
 
-  it('validates the host and current work identity again when opening a linked chat', () => {
+  it('revalidates the host, Home, task and current assignment when a row is opened', () => {
     const host = 'ssh:teams-sidebar-owner'
     const otherHost = 'ssh:teams-sidebar-foreign'
     const foreign = registerHost(otherHost)
     const local = registerHost(host)
     const foreignOnly = chat(132, 'Foreign conversation', { squadRunId: surveyRun.id })
-    foreign.setState({ conversations: { [foreignOnly.id]: foreignOnly } })
+    foreign.setState({ conversations: byId(foreignOnly) })
     const original = { ...surveyRun, works: [...surveyRun.works, work(27, extra.id, foreignOnly.id, 'running')] }
     local.setState({ ...state, conversations: { ...state.conversations, [foreignOnly.id]: foreignOnly },
-      rpc: fakeCore().rpc, teamSidebarRuns: { [original.id]: original, [reviewRun.id]: reviewRun } })
-    const link = { id: main.id, memberId: worker.id, workId: assigned.id }
+      teamSidebarRuns: byId(original, secondRun) })
+    const taskLink = { id: survey.id, runId: original.id }
+    const assignment = { memberId: worker.id, workId: assigned.id }
+    const open = (id: string, link = assignment) => teamChatOnHost(host, squad.id, taskLink, id, link)
     try {
       expect(hostOf(foreignOnly.id)).toBe(otherHost)
       expect(local.getState().conversations[foreignOnly.id]).toBeUndefined()
-      expect(teamChatOnHost(host, survey.id, original.id, link)).toBe(true)
-      expect(teamChatOnHost(host, survey.id, original.id, { id: leadChat.id, memberId: lead.id })).toBe(true)
-      expect(teamChatOnHost(host, survey.id, original.id, { ...link, memberId: extra.id })).toBe(false)
-      expect(teamChatOnHost(host, survey.id, original.id, { id: foreignOnly.id, memberId: extra.id, workId: id(27) })).toBe(false)
-      expect(teamChatOnHost(host, review.id, original.id, link)).toBe(false)
-      local.setState({ teamSidebarRuns: { [original.id]: { ...original, works: [{ ...assigned, conversationId: second.id }] } } })
-      expect(teamChatOnHost(host, survey.id, original.id, link)).toBe(false)
-      local.setState({ conversations: { ...state.conversations, [main.id]: { ...free, id: main.id } }, teamSidebarRuns: { [original.id]: original } })
-      expect(teamChatOnHost(host, survey.id, original.id, link)).toBe(false)
+      expect(teamHomeOnHost(host, squad.id, home.id)).toBe(true)
+      expect(teamHomeOnHost(host, idle.id, home.id)).toBe(true)
+      expect(teamHomeOnHost(host, squad.id, free.id)).toBe(false)
+      expect(teamChatOnHost(host, squad.id, taskLink, leadChat.id)).toBe(true)
+      expect(teamChatOnHost(host, idle.id, taskLink, leadChat.id)).toBe(false)
+      expect(open(main.id)).toBe(true)
+      expect(open(other.id)).toBe(false)
+      expect(open(main.id, { ...assignment, memberId: extra.id })).toBe(false)
+      expect(open(foreignOnly.id, { memberId: extra.id, workId: id(27) })).toBe(false)
+      local.setState({ agentProfiles: byId({ ...profile, homeConversationId: free.id }) })
+      expect(teamHomeOnHost(host, squad.id, home.id)).toBe(false)
+      const handoff = { ...temporary, conversationId: main.id, retryOf: assigned.id }
+      local.setState({ teamSidebarRuns: byId({ ...original, works: [assigned, handoff] }) })
+      expect(open(main.id)).toBe(false)
+      expect(open(main.id, { memberId: extra.id, workId: handoff.id })).toBe(false)
+      local.setState({ teamSidebarRuns: byId({ ...original, works: [{ ...assigned, state: 'failed' }, handoff] }) })
+      expect(open(main.id)).toBe(false)
+      expect(open(main.id, { memberId: extra.id, workId: handoff.id })).toBe(true)
     } finally {
       removeHost(host)
       removeHost(otherHost)
     }
   })
 
-  it('adds newly saved member identities to the current tree and roster search', () => {
-    const added = SquadMember.parse({ ...worker, id: id(5), name: 'New roster member' })
-    const updated = { ...state, squads: { ...state.squads, [squad.id]: { ...squad, members: [...squad.members, added] } } }
-    for (const query of ['', added.name]) {
-      expect(surveyTree(project(query, updated))?.members).toContainEqual({ id: added.id, name: added.name, capability: 'develop', runOnly: false, works: [] })
-    }
-  })
-
-  it('marks one assignment current on a shared chat only when ownership is unambiguous', () => {
-    const old = { ...assigned, state: 'failed' as const }
-    const handoff = { ...temporary, conversationId: main.id, retryOf: old.id }
-    const chatsOf = (works: SquadWork[]) => surveyTree(project('', state, new Map([[survey.id, { ...surveyRun, works }]])))?.members
-      .flatMap(({ works }) => works.map(({ chat }) => chat))
-    expect(chatsOf([old, handoff])).toMatchObject([
-      { id: main.id, active: false, currentAssignment: false }, { id: main.id, active: true, currentAssignment: true }
-    ])
-    expect(chatsOf([assigned, handoff])).toMatchObject([
-      { id: main.id, active: false, currentAssignment: false }, { id: main.id, active: false, currentAssignment: false }
-    ])
-  })
-
-  it('keeps pinned tasks, unrelated chats and delegated side chats accessible', () => {
+  it('lists a task once even when pinned or matched by a message, and keeps other chats accessible', () => {
     const list: ListState = {
-      ...state, squadRuns: { [surveyRun.id]: surveyRun, [reviewRun.id]: reviewRun },
-      agentProfiles: {}, agentGroups: [], discussions: {}, pullRequests: {}, rpc: null, complete: true
+      ...state, squadRuns: byId(surveyRun, secondRun), agentGroups: [], discussions: {}, pullRequests: {}, complete: true
     }
-    const preferences = { pinnedAgentIds: [], pinnedProjects: [], conversationSidebarOrder: { projects: [], rows: {}, children: {} }, projectNames: {} }
-    const arrange = (kinds: 'all' | 'conversations', query = '', hits: Parameters<typeof arrangePart>[0]['hits'] = null) => arrangePart({ state: list, rows: listRows(list, true), preferences, current: null, hits }, 'local', {
-      by: 'project', sort: 'recent', kinds, showArchived: false, query, several: true
-    })
-    const allChats = arrange('all')
-    expect(allChats.groups.flatMap((group) => group.items.map((item) => item.id))).toEqual([review.id, child.id, free.id])
-    expect(allChats.teamTaskRows).toBe(1)
+    const preferences = { pinnedAgentIds: [profile.id], pinnedProjects: [], conversationSidebarOrder: { projects: [], rows: {}, children: {} }, projectNames: {} }
+    const arrange = (kinds: 'all' | 'conversations', query = '', hits: Parameters<typeof arrangePart>[0]['hits'] = null, state = list) =>
+      arrangePart({ state, rows: listRows(state, true), preferences, current: null, hits }, 'local', {
+        by: 'project', sort: 'recent', kinds, showArchived: false, query, several: true
+      })
+    const all = arrange('all')
+    expect(all.groups.flatMap(({ items }) => items.map(({ id }) => id))).toEqual([child.id, free.id])
+    expect(all.agents).toEqual([])
+    expect(all.teamRows).toBe(3)
     expect(arrange('conversations').teams).toEqual([])
     const message = { stageId: 'search-stage', ref: 'search-message', role: 'user' as const }
-    const hits = new Map([leadChat, free].map(({ id }) => [id, { conversationId: id, snippet: 'Matches window takeoff', message }]))
-    expect(arrange('all', 'window takeoff', hits).groups.flatMap(({ items }) => items.map(({ id }) => id))).toEqual([free.id, survey.id])
-    expect(arrange('conversations', 'window takeoff', hits).groups.flatMap(({ items }) => items.map(({ id }) => id))).toEqual([free.id])
+    const hits = new Map([leadChat, free].map(({ id }) => [id, { conversationId: id, snippet: 'The invoice number', message }]))
+    const found = arrange('all', 'invoice number', hits)
+    expect(found.teams.flatMap(({ tasks }) => tasks.map(({ id }) => id))).toEqual([survey.id])
+    expect(found.groups.flatMap(({ items }) => items.map(({ id }) => id))).toEqual([free.id])
+    const paused = { ...list, squadRuns: byId<SquadRun>({ ...surveyRun, state: 'paused' }, secondRun) }
+    expect(arrange('all', '', null, paused).groups.flatMap(({ items }) => items.map(({ id }) => id))).not.toContain(survey.id)
+    expect(arrange('all', 'invoice number', hits, paused).groups.flatMap(({ items }) => items.map(({ id }) => id))).toContain(survey.id)
   })
 })

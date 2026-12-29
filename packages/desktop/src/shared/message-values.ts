@@ -4618,18 +4618,11 @@ export interface MessageValues {
   "ConversationInspector.noUncommittedChanges": NoValues
   "ConversationInspector.youShareTheProjectDirectoryUncommittedChangesMay": NoValues
   "ConversationInspector.conversationInspector": NoValues
-  "ConversationTeams.taskCount": { count: number }
   "ConversationTeams.noMatch": NoValues
   "ConversationTeams.noTeams": NoValues
-  "ConversationTeams.noTasks": NoValues
-  "ConversationTeams.savedRoster": NoValues
-  "ConversationTeams.savedMember": NoValues
-  "ConversationTeams.runOnly": NoValues
-  "ConversationTeams.runRoster": NoValues
-  "ConversationTeams.leadChat": NoValues
-  "ConversationTeams.assignmentChat": NoValues
+  "ConversationTeams.homeUnavailable": NoValues
+  "ConversationTeams.workToggle": { name: unknown }
   "ConversationTeams.noChat": NoValues
-  "ConversationTeams.noAssignments": NoValues
   "ConversationTeams.otherChats": NoValues
   "ConversationPeek.details": NoValues
   "ConversationPeek.agent": NoValues

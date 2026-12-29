@@ -3,7 +3,7 @@ import type { HostKey } from '../../shared/backend-location'
 import { agentHome } from './agent-home'
 import { attentionSummaryMode } from './attention-summaries'
 import { agentGroupRowScope, arrangeAgentGroups, type AgentGroupSection } from './conversation-agent-groups'
-import { arrangeItems, compareGroups, compareItems, conversationItem, discussionItem, groupPriority, itemArchived, itemConversation, itemFamilies, itemMatches, itemPinned, itemPriorities, itemShown, mergePriorities, taskItem, type ItemGroup, type ItemPriorities, type ListItem, type OpenTodos } from './conversation-list-items'
+import { arrangeItems, compareGroups, compareItems, conversationItem, discussionItem, groupPriority, itemArchived, itemConversation, itemFamilies, itemMatches, itemPriorities, itemShown, mergePriorities, taskItem, type ItemGroup, type ItemPriorities, type ListItem, type OpenTodos } from './conversation-list-items'
 import { listCandidate, pinnedAgentFamilies, pinnedAgentRows, visibleItems } from './conversation-list-lineage'
 import { confirmedTeamRuns, isCurrentTeamRun, sidebarTeams, type SidebarTeam } from './conversation-teams'
 import { hostName } from './host-links'
@@ -112,7 +112,7 @@ export type ListPart = {
   // How many rows there are at all, those in the groups, and those put away.
   held: number
   grouped: number
-  teamTaskRows: number
+  teamRows: number
   putAway: number
   archivedRows: number
 }
@@ -122,7 +122,18 @@ export function arrangePart({ state, preferences, rows, current, hits, openTodos
   const searching = query !== ''
   const manual = savedSort === 'manual' && !searching
   const offers = listFeatures(state, several)
-  const free = rows.items.filter((item) => itemShown(item, kinds))
+  const teams = state.squads && (kinds === 'all' || kinds === 'tasks')
+    ? sidebarTeams({ ...state, squads: state.squads }, offers.tasks ? rows.latestRuns : new Map(), query, sort, hits) : []
+  const teamHomes = new Set(teams.flatMap(({ home }) => home ? [home.id] : []))
+  const teamTasks = new Set(teams.flatMap(({ tasks }) => tasks.map(({ id }) => id)))
+  const teamRows = teamTasks.size + teamHomes.size
+  const inTeams = (item: ListItem) => teamHomes.has(item.id) || teamTasks.has(item.id)
+  const free = rows.items.filter((item) => {
+    if (!itemShown(item, kinds)) return false
+    if (!state.squads || !offers.tasks || searching || item.kind !== 'task') return true
+    const run = rows.latestRuns.get(item.id)
+    return !(run?.state === 'paused' && state.squads[run.squad.id]?.archivedAt === null && isCurrentTeamRun(item.task, run))
+  })
   const priorities = activityFirst && savedSort !== 'manual' ? itemPriorities(free, openTodos) : undefined
   const groupedProfiles = groupedByProfile && offers.profiles ? Object.values(state.agentProfiles)
     .filter((profile) => profile.archivedAt === null)
@@ -132,13 +143,14 @@ export function arrangePart({ state, preferences, rows, current, hits, openTodos
   const messageMatch = (item: ListItem) => hits?.get(itemConversation(item)?.id ?? '')?.snippet !== undefined
   const found = (item: ListItem) => itemMatches(item, query) || named.has(itemAgent(item) ?? '') || messageMatch(item)
   // Pinned agents head the list, each with all that runs as it; the groups hold the rest.
-  const profiles = offers.profiles && !groupedByProfile ? pinnedAgents(preferences.pinnedAgentIds, state.agentProfiles) : []
+  const profiles = offers.profiles && !groupedByProfile
+    ? pinnedAgents(preferences.pinnedAgentIds, state.agentProfiles).filter((profile) => !teamHomes.has(profile.homeConversationId ?? '')) : []
   const homes = new Map(profiles.flatMap((profile) => {
     const home = offers.homes ? agentHome(profile, state.conversations) : null
     return home ? [[profile.id, home] as const] : []
   }))
   // Pinned group chats have a section of their own, under the agents.
-  const pinned = arrangePinnedDiscussions(free, { sort, query, found, priorities })
+  const pinned = arrangePinnedDiscussions(teamRows ? free.filter((item) => !inTeams(item)) : free, { sort, query, found, priorities })
   const arranged = arrangePinnedAgents(pinned.rest, { agents: profiles, homes, sort, kinds, showArchived, query, found, priorities })
   // Archived ones are out of the list unless asked for in the view menu, then in a group of their
   // own at the end; a search finds them either way.
@@ -149,10 +161,10 @@ export function arrangePart({ state, preferences, rows, current, hits, openTodos
     kinds, sort, match, named, priorities, order: manual ? preferences.conversationSidebarOrder.rows : null,
     homeConversations: offers.homes ? state.conversations : null
   }) : { sections: [], rest: all }
-  const teams = state.squads && (kinds === 'all' || kinds === 'tasks') ? sidebarTeams({ ...state, squads: state.squads }, rows.latestRuns, query, sort) : []
-  const teamTasks = new Set(teams.flatMap(({ tasks }) => tasks.filter(({ lead, primaryChatId }) => lead?.chat?.id === primaryChatId).map(({ id }) => id)))
-  const allVisible = visibleItems(grouped.rest, { by, selected: current, match })
-  const visible = teamTasks.size ? allVisible.filter((item) => item.kind !== 'task' || itemPinned(item) || !teamTasks.has(item.id) || (searching && messageMatch(item))) : allVisible
+  // Keep Teams parents available for lineage so their ordinary delegated chats can still qualify for Other chats.
+  const candidates = teamRows ? [...grouped.rest, ...free.filter(inTeams)] : grouped.rest
+  const shown = visibleItems(candidates, { by, selected: current, match })
+  const visible = teamRows ? shown.filter((item) => !inTeams(item)) : shown
   const arrangedGroups = arrangeItems(visible, by === 'host' ? 'none' : by, sort, { flat: searching, pinnedProjects: preferences.pinnedProjects, priorities })
   const mapped = arrangedGroups.map((group): HostGroup => by === 'host' && group.key === 'all'
     ? { ...group, key: `host:${host}`, label: hostName(host), hosts: [host], host }
@@ -177,7 +189,7 @@ export function arrangePart({ state, preferences, rows, current, hits, openTodos
     ...(priorities ? { priorities } : {}),
     held: free.length,
     grouped: visible.length,
-    teamTaskRows: allVisible.length - visible.length,
+    teamRows,
     putAway: archivedAll.length,
     archivedRows: free.filter(itemArchived).length
   }
