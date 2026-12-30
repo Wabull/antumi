@@ -1,8 +1,9 @@
 import { conversationProject, type AgentProfile, type Conversation, type Discussion, type LineageNode, type PullRequestLink, type RpcConnection, type SquadRun, type Task } from '@antumi/protocol'
-import type { HostKey } from '../../shared/backend-location'
+import { hostLocation, type HostKey } from '../../shared/backend-location'
 import { UNGROUPED } from './agent-groups'
 import { agentHome } from './agent-home'
 import { attentionSummaryMode } from './attention-summaries'
+import { hostLabel } from './backend-location-labels'
 import { agentGroupRowScope, arrangeAgentGroups, type AgentGroupSection } from './conversation-agent-groups'
 import { arrangeItems, compareGroups, compareItems, conversationItem, discussionItem, groupPriority, itemArchived, itemConversation, itemFamilies, itemMatches, itemPriorities, itemShown, mergePriorities, taskItem, type ItemGroup, type ItemPriorities, type ListItem, type OpenTodos } from './conversation-list-items'
 import { listCandidate, pinnedAgentFamilies, pinnedAgentRows, visibleItems } from './conversation-list-lineage'
@@ -10,6 +11,7 @@ import { confirmedTeamRuns, isCurrentTeamRun, sidebarTeams, sidebarTeamStatus, t
 import { hostName } from './host-links'
 import type { HostPreferences } from './host-preferences'
 import type { CoreState } from './host-store'
+import { getLanguage, t } from './i18n'
 import { inOrder } from './merged-hosts'
 import { APART, type MergedProjects, type ProjectPlace } from './merged-projects'
 import type { MessageHits } from './message-hits'
@@ -25,6 +27,31 @@ import { teamStatus } from './work-activity'
 // The conversation list over every host: each host's part is arranged by itself, as the list of a
 // window on that host alone, and kept while nothing on that host changed; the parts are then put
 // together. With one host the list is its part.
+
+export function headerReorderHostNames(hosts: readonly HostKey[]): ReadonlyMap<HostKey, string> {
+  const names = new Map(hosts.map((host) => [host, hostName(host)]))
+  const comparable = (name: string) => name.trim().replace(/\s+/g, ' ')
+  const used = new Set<string>()
+  const repeated = new Set<string>()
+  for (const name of names.values()) {
+    const key = comparable(name)
+    if (used.has(key)) repeated.add(key)
+    used.add(key)
+  }
+  // Reserve the ordinary names so a connection label cannot take another host's nickname.
+  for (const [host, name] of names) {
+    if (host === 'local' || !repeated.has(comparable(name))) continue
+    const location = hostLocation(host)
+    const place = location ? hostLabel({ name: null, location }) : host
+    let unique = place
+    for (let number = 2; used.has(comparable(unique)); number++) {
+      unique = t('HostMark.of', { text: place, host: String(number) })
+    }
+    used.add(comparable(unique))
+    names.set(host, unique)
+  }
+  return names
+}
 
 type GroupBy = Preferences['conversationGroup']
 type Kinds = Preferences['conversationKinds']

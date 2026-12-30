@@ -10,13 +10,13 @@ import { overviewShown, useOpenTodos } from '../conversation-todos'
 import { UNGROUPED } from '../agent-groups'
 import { agentGroupRowScope } from '../conversation-agent-groups'
 import { foldedChildren, originSource, type OriginTarget } from '../conversation-list-lineage'
-import { arrangePart, listFeatures, listPreferences, listRows, listState, mergedProjectOrder, mergeGroups, type HostGroup, type ListPart } from '../conversation-list-hosts'
+import { arrangePart, headerReorderHostNames, listFeatures, listPreferences, listRows, listState, mergedProjectOrder, mergeGroups, type HostGroup, type ListPart } from '../conversation-list-hosts'
 import { foldGroup, useGroupFolds } from '../conversation-group-folds'
 import { attentionSummaryMode } from '../attention-summaries'
 import { hostForNew, openHostSettings } from '../front-host'
 import { showEveryHost, useShownHosts, type ShownHosts } from '../host-filter'
 import { useHostMarks, type HostMarks } from '../host-marks'
-import { hostName, onHost, useHostLinks, useInterruptedHosts, useSeveralHosts } from '../host-links'
+import { onHost, useHostLinks, useInterruptedHosts, useListedHosts } from '../host-links'
 import { HostScope, useEachHost, useHostKey, useHosts, useKept, useWorkedOut } from '../host-scope'
 import { coreOf, hostOf } from '../hosts'
 import { inOrder } from '../merged-hosts'
@@ -481,7 +481,8 @@ export const ConversationList = memo(function ConversationList() {
   // t() reads the language outside React, and memo keeps App's redraw from reaching this.
   useLocale((s) => s.language)
   const now = useMinute()
-  const several = useSeveralHosts()
+  const listedHosts = useListedHosts()
+  const several = listedHosts.length > 1
   const interruptedHost = useInterruptedHosts()
   const marksOf = useHostMarks()
   const rowMark = marksOf('none', null).row
@@ -565,6 +566,7 @@ export const ConversationList = memo(function ConversationList() {
   const visibleCount = sum((part) => part.grouped)
   const sectioned = agents.length > 0 || discussions.length > 0 || profileCount > 0 || showTeams
   const manual = savedSort === 'manual' && !searching
+  const reorderHostNames = manual && several && (showTeams || groupedByProfile) ? headerReorderHostNames(listedHosts) : null
   const itemById = (id: string): ListItem | undefined => {
     for (const { value } of rows) {
       const item = value.items.find((each) => each.id === id)
@@ -740,7 +742,9 @@ export const ConversationList = memo(function ConversationList() {
     if (!manual || !orderOf(host, scope)) return undefined
     const place = { host, scope, id }
     const apart = eachPart.flatMap((each) => each.host !== host && each.value.scopes.has(scope) ? [{ host: each.host, scope }] : [])
-    const label = onHost(host, t('ConversationList.reorderHeader', { name }))
+    const action = t('ConversationList.reorderHeader', { name })
+    const hostName = reorderHostNames?.get(host)
+    const label = hostName ? t('HostMark.of', { text: action, host: hostName }) : action
     return {
       drop: sidebarDrag.target(place, apart),
       handle: <button type="button" className="icon-button sidebar-header-grip" aria-label={label} data-tooltip={label}

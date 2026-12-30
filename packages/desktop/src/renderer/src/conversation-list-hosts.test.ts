@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { AgentGroup, AgentProfile, Conversation, Task } from '@antumi/protocol'
 import type { HostKey } from '../../shared/backend-location'
 import { agentGroupRowScope } from './conversation-agent-groups'
-import { arrangePart, listRows, mergedProjectOrder, mergeGroups, type ListPreferences, type ListState, type ListView } from './conversation-list-hosts'
+import { arrangePart, headerReorderHostNames, listRows, mergedProjectOrder, mergeGroups, type ListPreferences, type ListState, type ListView } from './conversation-list-hosts'
+import { tellHostLinks } from './host-links'
 import { setLocale } from './i18n'
 import { mergeProjects } from './merged-projects'
 import type { MessageHits } from './message-hits'
@@ -44,6 +45,24 @@ const prefs = (patch: Partial<ListPreferences> = {}): ListPreferences => ({
   conversationSidebarOrder: { projects: [], rows: {}, children: {} },
   projectNames: {},
   ...patch
+})
+
+it('reserves existing nicknames when a reorder grip needs a distinct host label', () => {
+  const peer = 'ssh:peer'
+  const spare = 'ssh:spare'
+  setLocale('en')
+  tellHostLinks([
+    { key: HOST_B, name: 'This computer', state: 'up' },
+    { key: peer, name: 'box over SSH', state: 'up' },
+    { key: spare, name: 'box over SSH · 2', state: 'up' }
+  ])
+  try {
+    expect([...headerReorderHostNames([HOST_A, HOST_B, peer, spare])]).toEqual([
+      [HOST_A, 'This computer'], [HOST_B, 'box over SSH · 3'], [peer, 'box over SSH'], [spare, 'box over SSH · 2']
+    ])
+  } finally {
+    tellHostLinks([])
+  }
 })
 
 describe('Agent groups', () => {
