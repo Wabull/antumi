@@ -740,7 +740,7 @@ export const ConversationList = memo(function ConversationList() {
     if (!manual || !orderOf(host, scope)) return undefined
     const place = { host, scope, id }
     const apart = eachPart.flatMap((each) => each.host !== host && each.value.scopes.has(scope) ? [{ host: each.host, scope }] : [])
-    const label = t('ConversationList.reorderHeader', { name })
+    const label = onHost(host, t('ConversationList.reorderHeader', { name }))
     return {
       drop: sidebarDrag.target(place, apart),
       handle: <button type="button" className="icon-button sidebar-header-grip" aria-label={label} data-tooltip={label}
