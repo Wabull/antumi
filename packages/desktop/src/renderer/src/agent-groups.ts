@@ -40,17 +40,21 @@ export function groupCounts(items: readonly Grouped[], groups: readonly Pick<Age
   return { byGroup, ungrouped }
 }
 
+export function agentGroupsWithTones(groups: readonly AgentGroup[]) {
+  return sortAgentGroups(groups).map((group, index) => ({ group, tone: index % 5 }))
+}
+
 // Items under their groups' names, groups by name and the ungrouped last, each keeping the order it
 // was given. With no groups there is one section with no heading, so a list without groups looks as
 // it always did.
-export function groupSections<T>(items: readonly T[], groupIdOf: (item: T) => string | null | undefined, groups: readonly AgentGroup[], ungroupedLabel: string): { id: string; label: string | null; items: T[] }[] {
+export function groupSections<T>(items: readonly T[], groupIdOf: (item: T) => string | null | undefined, groups: readonly AgentGroup[], ungroupedLabel: string): { id: string; label: string | null; tone?: number; items: T[] }[] {
   if (groups.length === 0) return items.length > 0 ? [{ id: UNGROUPED, label: null, items: [...items] }] : []
   const known = new Set(groups.map((group) => group.id))
   const of = (item: T) => {
     const id = groupIdOf(item) ?? null
     return id && known.has(id) ? id : null
   }
-  const sections = sortAgentGroups(groups).map((group) => ({ id: group.id, label: group.name, items: items.filter((item) => of(item) === group.id) }))
+  const sections = agentGroupsWithTones(groups).map(({ group, tone }) => ({ id: group.id, label: group.name, tone, items: items.filter((item) => of(item) === group.id) }))
   return [...sections, { id: UNGROUPED, label: ungroupedLabel, items: items.filter((item) => of(item) === null) }].filter((section) => section.items.length > 0)
 }
 

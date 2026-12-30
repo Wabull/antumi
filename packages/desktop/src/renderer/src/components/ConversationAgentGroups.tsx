@@ -93,7 +93,7 @@ export function ConversationAgentGroups({ sections, query, hitsOf, current, mark
   })
 }
 
-function AgentGroupFolder({ group: { host, label, avatars, items }, expanded, searching, toggle, order, activity, mark, interrupted, children }: {
+function AgentGroupFolder({ group: { host, label, tone, avatars, items }, expanded, searching, toggle, order, activity, mark, interrupted, children }: {
   group: HostedSection
   expanded: boolean
   searching: boolean
@@ -108,7 +108,7 @@ function AgentGroupFolder({ group: { host, label, avatars, items }, expanded, se
   const count = t('ConversationList.agentCount', { count: items.length })
   const hasActivity = activity && Object.values(activity).some(Boolean)
   return <>
-    <h3 className="conversation-group-title agent-group-folder" {...order?.drop}>
+    <h3 className="conversation-group-title agent-group-folder" data-tone={tone} {...order?.drop}>
       {order?.handle}
       <button type="button" className="conversation-group-fold agent-group-folder-toggle" aria-expanded={expanded} aria-controls={body}
         aria-labelledby={`${body}-name`} aria-describedby={`${body}-details${hasActivity ? ` ${body}-activity` : ''}`}

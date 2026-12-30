@@ -163,12 +163,15 @@ describe('Agent groups', () => {
       [AGENT_GROUP_ORDER_SCOPE]: [later.id, earlier.id], [TEAM_ORDER_SCOPE]: [earlier.id, later.id]
     }, children: {} } })
     const manual = arranged({ sort: 'manual' }, state, order)
+    const headers = (part: ReturnType<typeof arranged>) => part.agentGroups.map(({ label, tone }) => [label, tone])
     expect(manual.scopes.get(AGENT_GROUP_ORDER_SCOPE)).toEqual([later.id, earlier.id])
-    expect(manual.agentGroups.map(({ label }) => label)).toEqual(['Review 10', 'Review 2', 'Ungrouped'])
-    for (const part of [arranged({ sort: 'title' }, state, order), arranged({ sort: 'manual' }, state, prefs(), null, HOST_B)]) {
-      expect(part.agentGroups.map(({ label }) => label)).toEqual(['Review 2', 'Review 10', 'Ungrouped'])
-    }
-    expect(arranged({ sort: 'manual', query: 'bundle' }, state, order).scopes.has(AGENT_GROUP_ORDER_SCOPE)).toBe(false)
+    expect(headers(manual)).toEqual([['Review 10', 1], ['Review 2', 0], ['Ungrouped', undefined]])
+    expect(headers(arranged({ sort: 'title' }, state, order))).toEqual([['Review 2', 0], ['Review 10', 1], ['Ungrouped', undefined]])
+    const remote = { ...state, agentGroups: [...state.agentGroups, group(93, 'Empty group')] }
+    expect(headers(arranged({ sort: 'manual' }, remote, prefs(), null, HOST_B))).toEqual([['Review 2', 1], ['Review 10', 2], ['Ungrouped', undefined]])
+    const search = arranged({ sort: 'manual', query: 'bundle' }, state, order)
+    expect(search.scopes.has(AGENT_GROUP_ORDER_SCOPE)).toBe(false)
+    expect(headers(search)).toEqual([['Review 10', 1]])
     expect(manual.groups.flatMap(({ items }) => items.map(({ id }) => id))).toContain(orphan.id)
   })
 

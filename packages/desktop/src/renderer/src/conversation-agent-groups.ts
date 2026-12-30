@@ -8,7 +8,7 @@ import type { Preferences } from './preferences'
 import { AGENT_GROUP_ORDER_SCOPE, applySidebarOrder } from './sidebar-order'
 
 export type AgentGroupEntry = { profile: AgentProfile; home: Conversation | null; homeSupported: boolean; items: ListItem[] }
-export type AgentGroupSection = { id: string; label: string; items: AgentGroupEntry[]; avatars: readonly AgentProfile[] }
+export type AgentGroupSection = { id: string; label: string; tone?: number; items: AgentGroupEntry[]; avatars: readonly AgentProfile[] }
 
 export const agentGroupRowScope = (id: string) => `agent-group:${id}`
 
