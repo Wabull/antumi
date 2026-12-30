@@ -4763,6 +4763,7 @@
     "agentGroupsView": "Agent groups",
     "agentCount": "{count, plural, one {# agent} other {# agents}}",
     "reorderHeader": "Reorder {name}",
+    "reorderHeaderWithContext": "{label} ({host}, {kind, select, team {Team} other {Agent Group}} {number, number})",
     "openAgentHome": "Open Home for {name}",
     "agentSideChats": "Side chats for {name}",
     "agentChatCount": "{count, plural, one {# side chat} other {# side chats}}",

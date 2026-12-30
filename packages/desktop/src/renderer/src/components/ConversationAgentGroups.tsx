@@ -85,7 +85,7 @@ export function ConversationAgentGroups({ sections, query, hitsOf, current, mark
         </h3>
         <ul>{entries}</ul>
       </> : <AgentGroupFolder group={group} expanded={groupOpen}
-        searching={Boolean(query)} toggle={() => foldGroup(foldKey, [host], groupOpen)} order={orderFor(host, id, label)}
+        searching={Boolean(query)} toggle={() => foldGroup(foldKey, [host], groupOpen)} order={orderFor(host, id)}
         activity={activity} mark={mark} interrupted={offline}>
         {entries}
       </AgentGroupFolder>}

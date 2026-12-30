@@ -48,7 +48,7 @@ function TeamRow({ team, current, memberChat, query, hits, orderFor, homeRow, ta
   const [fold, setFold] = useState<boolean>()
   const [foldedQuery, setFoldedQuery] = useState('')
   const expanded = tasks.length > 0 && (query ? foldedQuery !== query : fold ?? tasks.some(({ id }) => id === current))
-  const order = orderFor(host, squad.id, squad.name)
+  const order = orderFor(host, squad.id)
   return <li className="sidebar-team">
     <div className="sidebar-team-home" data-works={tasks.length > 0 || undefined} {...order?.drop}>
       {order?.handle}

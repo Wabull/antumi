@@ -10,7 +10,7 @@ import { overviewShown, useOpenTodos } from '../conversation-todos'
 import { UNGROUPED } from '../agent-groups'
 import { agentGroupRowScope } from '../conversation-agent-groups'
 import { foldedChildren, originSource, type OriginTarget } from '../conversation-list-lineage'
-import { arrangePart, headerReorderHostNames, listFeatures, listPreferences, listRows, listState, mergedProjectOrder, mergeGroups, type HostGroup, type ListPart } from '../conversation-list-hosts'
+import { arrangePart, headerOrderId, headerReorderHostNames, headerReorderLabels, listFeatures, listPreferences, listRows, listState, mergedProjectOrder, mergeGroups, type HostGroup, type ListPart } from '../conversation-list-hosts'
 import { teamReorderNames } from '../conversation-teams'
 import { foldGroup, useGroupFolds } from '../conversation-group-folds'
 import { attentionSummaryMode } from '../attention-summaries'
@@ -567,9 +567,15 @@ export const ConversationList = memo(function ConversationList() {
   const visibleCount = sum((part) => part.grouped)
   const sectioned = agents.length > 0 || discussions.length > 0 || profileCount > 0 || showTeams
   const manual = savedSort === 'manual' && !searching
-  const reorderHostNames = manual && several && (showTeams || groupedByProfile) ? headerReorderHostNames(listedHosts) : null
-  const reorderTeamNames = useMemo(() => manual && showTeams
-    ? new Map(eachPart.map(({ host, value }) => [host, teamReorderNames(value.teams)])) : null, [eachPart, manual, showTeams])
+  const headerScope = showTeams ? TEAM_ORDER_SCOPE : groupedByProfile ? AGENT_GROUP_ORDER_SCOPE : null
+  const reorderLabels = useMemo(() => {
+    if (!manual || !headerScope) return null
+    const headers = headerScope === TEAM_ORDER_SCOPE ? eachPart.flatMap(({ host, value }) => {
+      const qualified = teamReorderNames(value.teams)
+      return value.teams.map(({ squad }) => ({ host, id: squad.id, name: qualified.get(squad.id) ?? squad.name }))
+    }) : agentSections.flatMap(({ host, id, label }) => id === UNGROUPED ? [] : [{ host, id, name: label }])
+    return headerReorderLabels(headers, headerScope, several ? headerReorderHostNames(listedHosts) : null)
+  }, [manual, headerScope, eachPart, agentSections, several, listedHosts, names])
   const itemById = (id: string): ListItem | undefined => {
     for (const { value } of rows) {
       const item = value.items.find((each) => each.id === id)
@@ -741,17 +747,18 @@ export const ConversationList = memo(function ConversationList() {
     toggleFamily
   })
 
-  const headerOrder = (host: HostKey, scope: string, id: string, name: string) => {
-    if (!manual || !orderOf(host, scope)) return undefined
+  const headerOrder = (host: HostKey, id: string) => {
+    const scope = headerScope
+    if (!scope || !orderOf(host, scope)) return undefined
+    const orderId = headerOrderId(host, scope, id)
+    const label = reorderLabels?.get(orderId)
+    if (!label) return undefined
     const place = { host, scope, id }
     const apart = eachPart.flatMap((each) => each.host !== host && each.value.scopes.has(scope) ? [{ host: each.host, scope }] : [])
-    const action = t('ConversationList.reorderHeader', { name })
-    const hostName = reorderHostNames?.get(host)
-    const label = hostName ? t('HostMark.of', { text: action, host: hostName }) : action
     return {
       drop: sidebarDrag.target(place, apart),
       handle: <button type="button" className="icon-button sidebar-header-grip" aria-label={label} data-tooltip={label}
-        {...sortableProps({ ...place, orderId: `${host} ${scope} ${id}` }, actions)}><GripIcon /></button>
+        {...sortableProps({ ...place, orderId }, actions)}><GripIcon /></button>
     }
   }
 
@@ -874,7 +881,7 @@ export const ConversationList = memo(function ConversationList() {
       {showTeams && <>
         <ConversationTeams teams={teams} current={section === 'tasks' ? selectedTask : null} memberChat={selectedMemberChat}
           query={needle} hitsOf={messageHits.of}
-          orderFor={(host, id, name) => headerOrder(host, TEAM_ORDER_SCOPE, id, reorderTeamNames?.get(host)?.get(id) ?? name)}
+          orderFor={headerOrder}
           homeRow={(host, home, name, canOpen) => listRow(host, conversationItem(home),
             { heading: 'none', markOf: rowMark, origin: null, underAgent: true }, { teamName: name, canOpen })}
           taskRow={(host, id, canOpen) => {
@@ -996,7 +1003,7 @@ export const ConversationList = memo(function ConversationList() {
         })}
       {groupedByProfile && <>
         <ConversationAgentGroups sections={agentSections} query={needle} hitsOf={messageHits.of} current={current} markOf={rowMark} interrupted={interruptedHost}
-          orderFor={(host, id, name) => headerOrder(host, AGENT_GROUP_ORDER_SCOPE, id, name)}
+          orderFor={headerOrder}
           rows={(host, entry) => entry.items.map((item) => row(host, item, {
             heading: 'none', markOf: () => null, origin: itemOrigin(item), underAgent: true,
             orderScope: manual ? agentGroupRowScope(entry.profile.id) : undefined

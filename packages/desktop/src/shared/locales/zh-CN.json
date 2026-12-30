@@ -4763,6 +4763,7 @@
     "agentGroupsView": "智能体分组",
     "agentCount": "{count} 个智能体",
     "reorderHeader": "调整{name}的顺序",
+    "reorderHeaderWithContext": "{label}（{host}，{kind, select, team {团队} other {智能体分组}} {number, number}）",
     "openAgentHome": "打开{name}的主页会话",
     "agentSideChats": "{name}的其他会话",
     "agentChatCount": "{count} 条其他会话",

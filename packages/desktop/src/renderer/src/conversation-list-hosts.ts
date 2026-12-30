@@ -53,6 +53,45 @@ export function headerReorderHostNames(hosts: readonly HostKey[]): ReadonlyMap<H
   return names
 }
 
+type HeaderOrderScope = typeof TEAM_ORDER_SCOPE | typeof AGENT_GROUP_ORDER_SCOPE
+
+export const headerOrderId = (host: HostKey, scope: HeaderOrderScope, id: string): string => `${host} ${scope} ${id}`
+
+// Chromium collapses runs of HTML whitespace in a button's accessible name.
+const gripText = (text: string) => text.replace(/[ \t\n\f\r]+/g, ' ')
+
+export function headerReorderLabels(headers: readonly { host: HostKey; id: string; name: string }[],
+  scope: HeaderOrderScope, hostNames: ReadonlyMap<HostKey, string> | null): ReadonlyMap<string, string> {
+  const used = new Set<string>()
+  const repeated = new Set<string>()
+  const composed = headers.map(({ host, id, name }) => {
+    const action = t('ConversationList.reorderHeader', { name })
+    const hostName = hostNames?.get(host)
+    const label = gripText(hostName ? t('HostMark.of', { text: action, host: hostName }) : action)
+    if (used.has(label)) repeated.add(label)
+    used.add(label)
+    return { host, key: headerOrderId(host, scope, id), label }
+  })
+  const labels = new Map(composed.map(({ key, label }) => [key, label]))
+  // Reserve the complete ordinary labels first and assign fallbacks in saved identity order.
+  const collisions = composed.filter(({ label }) => repeated.has(label))
+    .sort((a, b) => a.key < b.key ? -1 : a.key > b.key ? 1 : 0)
+  const nextNumber = new Map<string, number>()
+  const kind = scope === TEAM_ORDER_SCOPE ? 'team' : 'group'
+  for (const { host, key, label } of collisions) {
+    const location = hostLocation(host)
+    const place = host === 'local' ? t('HostMark.thisComputer') : location ? hostLabel({ name: null, location }) : host
+    const contextual = (number: number) => gripText(t('ConversationList.reorderHeaderWithContext', { label, host: place, kind, number }))
+    let number = nextNumber.get(label) ?? 1
+    let unique = contextual(number)
+    while (used.has(unique)) unique = contextual(++number)
+    nextNumber.set(label, number + 1)
+    used.add(unique)
+    labels.set(key, unique)
+  }
+  return labels
+}
+
 type GroupBy = Preferences['conversationGroup']
 type Kinds = Preferences['conversationKinds']
 

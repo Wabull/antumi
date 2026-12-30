@@ -55,7 +55,7 @@ export type RowActions = {
 // the conversation in front (`split`), or to another project.
 export type SortableRow = { host: HostKey; id: string; scope?: string; split?: boolean; projectMove?: ProjectDragSource; orderId?: string }
 
-export type SidebarHeaderSort = (host: HostKey, id: string, name: string) => { handle: ReactNode; drop: HTMLAttributes<HTMLElement> } | undefined
+export type SidebarHeaderSort = (host: HostKey, id: string) => { handle: ReactNode; drop: HTMLAttributes<HTMLElement> } | undefined
 
 export function sortableProps(row: SortableRow, actions: Pick<RowActions, 'moveByKey' | 'dragStart' | 'dragEnd'>) {
   const { id, scope, split = false, projectMove } = row

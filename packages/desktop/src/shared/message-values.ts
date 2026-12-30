@@ -4444,6 +4444,7 @@ export interface MessageValues {
   "ConversationList.agentGroupsView": NoValues
   "ConversationList.agentCount": { count: number }
   "ConversationList.reorderHeader": { name: unknown }
+  "ConversationList.reorderHeaderWithContext": { label: unknown; host: unknown; kind: string; number: number }
   "ConversationList.openAgentHome": { name: unknown }
   "ConversationList.agentSideChats": { name: unknown }
   "ConversationList.agentChatCount": { count: number }

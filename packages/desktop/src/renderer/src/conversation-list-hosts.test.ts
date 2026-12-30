@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { AgentGroup, AgentProfile, Conversation, Task } from '@antumi/protocol'
 import type { HostKey } from '../../shared/backend-location'
 import { agentGroupRowScope } from './conversation-agent-groups'
-import { arrangePart, headerReorderHostNames, listRows, mergedProjectOrder, mergeGroups, type ListPreferences, type ListState, type ListView } from './conversation-list-hosts'
+import { arrangePart, headerOrderId, headerReorderHostNames, headerReorderLabels, listRows, mergedProjectOrder, mergeGroups, type ListPreferences, type ListState, type ListView } from './conversation-list-hosts'
 import { tellHostLinks } from './host-links'
-import { setLocale } from './i18n'
+import { setLanguage, setLocale } from './i18n'
 import { mergeProjects } from './merged-projects'
 import type { MessageHits } from './message-hits'
 import { AGENT_GROUP_ORDER_SCOPE, moveSidebarItem, PINNED_PROJECT_ORDER_SCOPE, PROJECT_ORDER_SCOPE, sidebarKeyboardMove, TEAM_ORDER_SCOPE } from './sidebar-order'
@@ -62,6 +62,58 @@ it('reserves existing nicknames when a reorder grip needs a distinct host label'
     ])
   } finally {
     tellHostLinks([])
+  }
+})
+
+it('distinguishes full Team grip names while keeping lead and host context', () => {
+  setLocale('en')
+  const hosts = new Map([[HOST_A, 'This computer'], [HOST_B, 'East (Amber) · This computer']])
+  const labels = headerReorderLabels([
+    { host: HOST_A, id: key(1), name: 'Delivery · East (Amber)' },
+    { host: HOST_A, id: key(2), name: 'Delivery · East (Jade)' },
+    { host: HOST_B, id: key(1), name: 'Delivery' }
+  ], TEAM_ORDER_SCOPE, hosts)
+  expect([...labels.values()]).toEqual([
+    'Reorder Delivery · East (Amber) · This computer (This computer, Team 1)',
+    'Reorder Delivery · East (Jade) · This computer',
+    'Reorder Delivery · East (Amber) · This computer (box over SSH, Team 2)'
+  ])
+})
+
+it('reserves full group grip names after collapsing Chromium whitespace', () => {
+  setLocale('en')
+  const peer: HostKey = 'ssh:peer'
+  const hosts = new Map([[HOST_A, 'This computer'], [HOST_B, 'East · This computer'], [peer, 'This computer (This computer, Agent Group 1)']])
+  const scope = AGENT_GROUP_ORDER_SCOPE
+  const headers = [
+    { host: HOST_A, id: key(1), name: 'Delivery · East' },
+    { host: HOST_A, id: key(2), name: 'Delivery ·\t East' },
+    { host: HOST_B, id: key(1), name: 'Delivery' },
+    { host: peer, id: key(1), name: 'Delivery · East' },
+    { host: HOST_A, id: key(3), name: 'Delivery ·\u00a0East' }
+  ]
+  const labels = headerReorderLabels(headers, scope, hosts)
+  expect(labels).toEqual(new Map([
+    [headerOrderId(HOST_A, scope, key(1)), 'Reorder Delivery · East · This computer (This computer, Agent Group 2)'],
+    [headerOrderId(HOST_A, scope, key(2)), 'Reorder Delivery · East · This computer (This computer, Agent Group 3)'],
+    [headerOrderId(HOST_B, scope, key(1)), 'Reorder Delivery · East · This computer (box over SSH, Agent Group 4)'],
+    [headerOrderId(peer, scope, key(1)), 'Reorder Delivery · East · This computer (This computer, Agent Group 1)'],
+    [headerOrderId(HOST_A, scope, key(3)), 'Reorder Delivery ·\u00a0East · This computer']
+  ]))
+  expect(headerReorderLabels(headers.toReversed(), scope, hosts)).toEqual(labels)
+})
+
+it.each([
+  { locale: 'pt-BR', team: 'Reordenar Delivery (Este computador, Equipe 1)', group: 'Reordenar Delivery (Este computador, Grupo de agentes 1)' },
+  { locale: 'zh-CN', team: '调整Delivery的顺序（本机，团队 1）', group: '调整Delivery的顺序（本机，智能体分组 1）' }
+])('localizes fallback context in $locale', async ({ locale, team, group }) => {
+  await setLanguage(locale)
+  try {
+    const headers = [{ host: HOST_A, id: key(1), name: 'Delivery' }, { host: HOST_A, id: key(2), name: 'Delivery' }]
+    expect(headerReorderLabels(headers, TEAM_ORDER_SCOPE, null).get(headerOrderId(HOST_A, TEAM_ORDER_SCOPE, key(1)))).toBe(team)
+    expect(headerReorderLabels(headers, AGENT_GROUP_ORDER_SCOPE, null).get(headerOrderId(HOST_A, AGENT_GROUP_ORDER_SCOPE, key(1)))).toBe(group)
+  } finally {
+    setLocale('en')
   }
 })
 
