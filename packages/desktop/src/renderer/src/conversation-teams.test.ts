@@ -9,6 +9,7 @@ import { openTeamHome, sidebarTeams, teamChatOnHost, teamHomeOnHost } from './co
 import { coreOf, hostOf, registerHost, removeHost } from './hosts'
 import { setLocale } from './i18n'
 import { usePreferences } from './preferences'
+import { AGENT_GROUP_ORDER_SCOPE, TEAM_ORDER_SCOPE } from './sidebar-order'
 import { BOX, HERE, byId, chat, fakeCore, task, uuid as id } from './test-two-hosts'
 import { useWindow } from './window-store'
 
@@ -188,6 +189,25 @@ describe('Teams sidebar', () => {
     const paused = { ...list, squadRuns: byId<SquadRun>({ ...surveyRun, state: 'paused' }, secondRun) }
     expect(arrange('all', '', null, paused).groups.flatMap(({ items }) => items.map(({ id }) => id))).not.toContain(survey.id)
     expect(arrange('all', 'invoice number', hits, paused).groups.flatMap(({ items }) => items.map(({ id }) => id))).toContain(survey.id)
+  })
+
+  it('applies the Manual Team header order independently of group order and row ownership', () => {
+    const list: ListState = {
+      ...state, squadRuns: byId(surveyRun, secondRun), agentGroups: [], discussions: {}, pullRequests: {}, complete: true
+    }
+    const preferences = { pinnedAgentIds: [], pinnedProjects: [], projectNames: {}, conversationSidebarOrder: { projects: [], children: {}, rows: {
+      [TEAM_ORDER_SCOPE]: [squad.id, idle.id], [AGENT_GROUP_ORDER_SCOPE]: [idle.id, squad.id]
+    } } }
+    const arrange = (sort: 'manual' | 'title', query = '') => arrangePart({
+      state: list, rows: listRows(list, true), preferences, current: null, hits: null
+    }, HERE, { by: 'none', sort, kinds: 'all', showArchived: false, query, several: true })
+    const manual = arrange('manual')
+    expect(manual.scopes.get(TEAM_ORDER_SCOPE)).toEqual([squad.id, idle.id])
+    expect(manual.teams.map(({ squad }) => squad.id)).toEqual([squad.id, idle.id])
+    expect(arrange('title').teams.map(({ squad }) => squad.id)).toEqual([idle.id, squad.id])
+    expect(arrange('manual', 'coordinator').scopes.has(TEAM_ORDER_SCOPE)).toBe(false)
+    expect(manual.teams[0]).toMatchObject({ home: { id: home.id }, tasks: [{ id: survey.id }, { id: secondTask.id }] })
+    expect(manual.groups.flatMap(({ items }) => items.map(({ id }) => id))).toEqual(arrange('title').groups.flatMap(({ items }) => items.map(({ id }) => id)))
   })
 })
 

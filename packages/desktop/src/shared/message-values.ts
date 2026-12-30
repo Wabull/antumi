@@ -4443,6 +4443,7 @@ export interface MessageValues {
   "ConversationList.chatListView": NoValues
   "ConversationList.agentGroupsView": NoValues
   "ConversationList.agentCount": { count: number }
+  "ConversationList.reorderHeader": { name: unknown }
   "ConversationList.openAgentHome": { name: unknown }
   "ConversationList.agentSideChats": { name: unknown }
   "ConversationList.agentChatCount": { count: number }
@@ -4496,7 +4497,6 @@ export interface MessageValues {
   "ConversationList.showArchived": { archived: unknown }
   "ConversationList.conversationTitle": NoValues
   "ConversationList.inPane": { value1: unknown }
-  "ConversationList.conversations": NoValues
   "ConversationList.searchConversations": NoValues
   "ConversationList.groupAndSort": NoValues
   "ConversationList.newConversation": NoValues

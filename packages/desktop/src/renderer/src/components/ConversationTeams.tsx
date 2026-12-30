@@ -8,7 +8,7 @@ import { HostScope } from '../host-scope'
 import { localized, t } from '../i18n'
 import type { MessageHits } from '../message-hits'
 import { AgentAvatar } from './AgentAvatar'
-import { ConversationSnippet } from './ConversationListRow'
+import { ConversationSnippet, type SidebarHeaderSort } from './ConversationListRow'
 import { ConversationMark } from './ConversationStatus'
 import { AgentIcon, ChevronDownIcon } from './icons'
 import './conversation-teams.css'
@@ -22,6 +22,7 @@ type TeamRows = {
   current: string | null
   memberChat: string | null
   query: string
+  orderFor: SidebarHeaderSort
   homeRow: (host: HostKey, home: Conversation, name: string, canOpen: () => boolean) => ReactNode
   taskRow: (host: HostKey, id: string, canOpen: () => boolean) => ReactNode
 }
@@ -38,7 +39,7 @@ export function ConversationTeams({ teams, hitsOf, ...rows }: TeamRows & {
   </section>
 }
 
-function TeamRow({ team, current, memberChat, query, hits, homeRow, taskRow }: TeamRows & {
+function TeamRow({ team, current, memberChat, query, hits, orderFor, homeRow, taskRow }: TeamRows & {
   team: SidebarTeam & { host: HostKey }
   hits?: MessageHits | null
 }) {
@@ -47,8 +48,10 @@ function TeamRow({ team, current, memberChat, query, hits, homeRow, taskRow }: T
   const [fold, setFold] = useState<boolean>()
   const [foldedQuery, setFoldedQuery] = useState('')
   const expanded = tasks.length > 0 && (query ? foldedQuery !== query : fold ?? tasks.some(({ id }) => id === current))
+  const order = orderFor(host, squad.id, squad.name)
   return <li className="sidebar-team">
-    <div className="sidebar-team-home" data-works={tasks.length > 0 || undefined}>
+    <div className="sidebar-team-home" data-works={tasks.length > 0 || undefined} {...order?.drop}>
+      {order?.handle}
       {home ? homeRow(host, home, squad.name, () => teamHomeOnHost(host, squad.id, home.id)) :
         firstHome ? <button type="button" className="task-row conversation-row" aria-describedby={`${disclosure}-team`}
           aria-label={t('ConversationList.openAgentHome', { name: firstHome.name })} onClick={() => void openTeamHome(host, squad.id, firstHome.id)}>

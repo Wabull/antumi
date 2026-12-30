@@ -6,7 +6,7 @@ import { arrangePart, listRows, mergedProjectOrder, mergeGroups, type ListPrefer
 import { setLocale } from './i18n'
 import { mergeProjects } from './merged-projects'
 import type { MessageHits } from './message-hits'
-import { moveSidebarItem, PINNED_PROJECT_ORDER_SCOPE, PROJECT_ORDER_SCOPE, sidebarKeyboardMove } from './sidebar-order'
+import { AGENT_GROUP_ORDER_SCOPE, moveSidebarItem, PINNED_PROJECT_ORDER_SCOPE, PROJECT_ORDER_SCOPE, sidebarKeyboardMove, TEAM_ORDER_SCOPE } from './sidebar-order'
 
 const HOST_A: HostKey = 'local'
 const HOST_B: HostKey = 'ssh:box'
@@ -156,6 +156,29 @@ describe('Agent groups', () => {
     expect(part.scopes.get(scope)).toEqual([namedChat.id, otherChat.id, task.id])
     expect(grouped(part)[1]).toEqual(['Review 10', [['Scout', [namedChat.id, otherChat.id, task.id]]]])
     expect(grouped(arranged({ sort: 'title' }))[1]).toEqual(['Review 10', [['Scout', [task.id, otherChat.id, namedChat.id]]]])
+  })
+
+  it('orders configured headers for the current host and leaves Ungrouped last', () => {
+    const order = prefs({ conversationSidebarOrder: { projects: [], rows: {
+      [AGENT_GROUP_ORDER_SCOPE]: [later.id, earlier.id], [TEAM_ORDER_SCOPE]: [earlier.id, later.id]
+    }, children: {} } })
+    const manual = arranged({ sort: 'manual' }, state, order)
+    expect(manual.scopes.get(AGENT_GROUP_ORDER_SCOPE)).toEqual([later.id, earlier.id])
+    expect(manual.agentGroups.map(({ label }) => label)).toEqual(['Review 10', 'Review 2', 'Ungrouped'])
+    for (const part of [arranged({ sort: 'title' }, state, order), arranged({ sort: 'manual' }, state, prefs(), null, HOST_B)]) {
+      expect(part.agentGroups.map(({ label }) => label)).toEqual(['Review 2', 'Review 10', 'Ungrouped'])
+    }
+    expect(arranged({ sort: 'manual', query: 'bundle' }, state, order).scopes.has(AGENT_GROUP_ORDER_SCOPE)).toBe(false)
+    expect(manual.groups.flatMap(({ items }) => items.map(({ id }) => id))).toContain(orphan.id)
+  })
+
+  it('uses a stable, bounded sample of actual members even when search hides some of them', () => {
+    const members = [profile(89, 'Bird', later.id), profile(88, 'Finch', later.id), profile(87, 'Wren', later.id)]
+    const withMembers = { ...state, agentProfiles: { ...state.agentProfiles, ...Object.fromEntries(members.map((member) => [member.id, member])) } }
+    const sample = (part: ReturnType<typeof arranged>) => part.agentGroups.find(({ id }) => id === later.id)?.avatars.map(({ name }) => name)
+    expect(sample(arranged({}, withMembers))).toEqual(['Scout', 'Wren', 'Finch'])
+    expect(sample(arranged({ query: 'Bird' }, withMembers))).toEqual(['Scout', 'Wren', 'Finch'])
+    expect(arranged().agentGroups.find(({ id }) => id === earlier.id)?.avatars.map(({ name }) => name)).toEqual(['Echo'])
   })
 })
 

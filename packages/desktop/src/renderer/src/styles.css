@@ -808,16 +808,30 @@ body.stacked-panel-resizing * {
   min-height: 40px;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 6px;
   margin: 0;
-  padding: 0 8px 0 20px;
+  padding: 0 4px 0 12px;
   font: inherit;
 }
 .sidebar-section-icon { width: 16px; height: 16px; display: grid; place-items: center; flex-shrink: 0; color: var(--text-muted); }
 .sidebar-section-icon svg { width: 16px; height: 16px; }
+.conversation-list-view-title { min-width: 0; line-height: 1.2; overflow-wrap: anywhere; }
 .conversation-list ul { margin: 0; padding: 0 8px 12px; list-style: none; }
 .conversation-group-title { display: flex; align-items: center; margin: 0; padding: 0 8px; font-size: 12px; font-weight: 600; color: var(--text-muted); }
 .agent-group-section > .conversation-group-title { gap: 8px; padding: 4px 20px; }
+.agent-group-section > .agent-group-folder { gap: 0; padding: 0 8px; }
+.conversation-list .sidebar-header-grip { display: grid; place-items: center; padding: 0; cursor: grab; }
+.conversation-list .sidebar-header-grip:active { cursor: grabbing; }
+.sidebar-header-grip:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.sidebar-header-grip > svg { width: 14px; height: 14px; }
+.agent-group-folder > .agent-group-folder-toggle { min-height: 28px; padding-inline-end: 10px; }
+.conversation-list[data-density='comfortable'] .agent-group-folder-toggle { min-height: 32px; }
+.agent-group-folder-toggle:disabled { cursor: default; }
+.agent-group-folder-toggle:hover:disabled { background: transparent; color: inherit; }
+.agent-group-folder-toggle .conversation-group-label { flex: 1 1 auto; }
+.agent-group-avatars { display: flex; align-items: center; flex: none; }
+.agent-group-avatars .agent-avatar { width: 18px; height: 18px; border: 1px solid var(--surface); border-radius: 50%; background: var(--surface); }
+.agent-group-avatars .agent-avatar + .agent-avatar { margin-inline-start: -3px; }
 .agent-group-row { position: relative; }
 .agent-group-row > .agent-group-agent-row { --mark-rows: 1; align-items: center; padding-inline-end: 40px; }
 .agent-group-agent-row:disabled { cursor: default; }

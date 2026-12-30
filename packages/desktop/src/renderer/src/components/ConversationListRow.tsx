@@ -1,4 +1,4 @@
-import { memo, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { memo, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { shallow } from 'zustand/shallow'
 import { checkArchiveDiscussion, checkMoveConversationProject, sourceLabel, type Conversation, type ConversationSearchHit, type Discussion, type LineageNode, type OriginKind, type Task } from '@antumi/protocol'
 import type { HostKey } from '../../../shared/backend-location'
@@ -54,6 +54,8 @@ export type RowActions = {
 // What may be dragged: into another place of its `scope` where the list is ordered by hand, beside
 // the conversation in front (`split`), or to another project.
 export type SortableRow = { host: HostKey; id: string; scope?: string; split?: boolean; projectMove?: ProjectDragSource; orderId?: string }
+
+export type SidebarHeaderSort = (host: HostKey, id: string, name: string) => { handle: ReactNode; drop: HTMLAttributes<HTMLElement> } | undefined
 
 export function sortableProps(row: SortableRow, actions: Pick<RowActions, 'moveByKey' | 'dragStart' | 'dragEnd'>) {
   const { id, scope, split = false, projectMove } = row

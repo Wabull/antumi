@@ -1,5 +1,6 @@
 import { conversationProject, type AgentProfile, type Conversation, type Discussion, type LineageNode, type PullRequestLink, type RpcConnection, type SquadRun, type Task } from '@antumi/protocol'
 import type { HostKey } from '../../shared/backend-location'
+import { UNGROUPED } from './agent-groups'
 import { agentHome } from './agent-home'
 import { attentionSummaryMode } from './attention-summaries'
 import { agentGroupRowScope, arrangeAgentGroups, type AgentGroupSection } from './conversation-agent-groups'
@@ -18,7 +19,7 @@ import { pinnedAgents } from './pinned-agents'
 import type { Preferences } from './preferences'
 import { placesName } from './project-names'
 import { pullRequestLine } from './pull-requests'
-import { applySidebarOrder, orderSidebarGroups, PINNED_PROJECT_ORDER_SCOPE, unsavedGroups, type ProjectOrderScope } from './sidebar-order'
+import { AGENT_GROUP_ORDER_SCOPE, applySidebarOrder, orderSidebarGroups, PINNED_PROJECT_ORDER_SCOPE, TEAM_ORDER_SCOPE, unsavedGroups, type ProjectOrderScope } from './sidebar-order'
 import { teamStatus } from './work-activity'
 
 // The conversation list over every host: each host's part is arranged by itself, as the list of a
@@ -125,8 +126,10 @@ export function arrangePart({ state, preferences, rows, current, hits, openTodos
   const searching = query !== ''
   const manual = savedSort === 'manual' && !searching
   const offers = listFeatures(state, several)
-  const teams = state.squads && (kinds === 'all' || kinds === 'tasks')
+  const namedTeams = state.squads && (kinds === 'all' || kinds === 'tasks')
     ? sidebarTeams({ ...state, squads: state.squads }, offers.tasks ? rows.latestRuns : new Map(), query, sort, hits) : []
+  const manualRows = manual ? preferences.conversationSidebarOrder.rows : null
+  const teams = manualRows ? applySidebarOrder(namedTeams, manualRows[TEAM_ORDER_SCOPE] ?? [], ({ squad }) => squad.id, 'first') : namedTeams
   const teamHomes = new Set(teams.flatMap(({ home }) => home ? [home.id] : []))
   const teamTasks = new Set(teams.flatMap(({ tasks }) => tasks.map(({ id }) => id)))
   const teamRows = teamTasks.size + teamHomes.size
@@ -161,7 +164,7 @@ export function arrangePart({ state, preferences, rows, current, hits, openTodos
   const archivedAll = arranged.rest.filter(itemArchived)
   const match = searching ? found : null
   const grouped = groupedProfiles.length > 0 ? arrangeAgentGroups(all, groupedProfiles, state.agentGroups, {
-    kinds, sort, match, named, priorities, order: manual ? preferences.conversationSidebarOrder.rows : null,
+    kinds, sort, match, named, priorities, order: manualRows,
     homeConversations: offers.homes ? state.conversations : null
   }) : { sections: [], rest: all }
   // Keep Teams parents available for lineage so their ordinary delegated chats can still qualify for Other chats.
@@ -173,8 +176,13 @@ export function arrangePart({ state, preferences, rows, current, hits, openTodos
     ? { ...group, key: `host:${host}`, label: hostName(host), hosts: [host], host }
     : { ...group, hosts: [host], ...(group.project ? { host } : {}) })
   const { groups, scopes } = manual ? orderSidebarGroups(mapped, preferences.conversationSidebarOrder, by) : { groups: mapped, scopes: new Map<string, string[]>() }
-  if (manual) for (const section of grouped.sections) {
-    for (const { profile, items } of section.items) scopes.set(agentGroupRowScope(profile.id), items.map((item) => item.id))
+  if (manual) {
+    if (teams.length) scopes.set(TEAM_ORDER_SCOPE, teams.map(({ squad }) => squad.id))
+    const configured = grouped.sections.filter(({ id }) => id !== UNGROUPED)
+    if (configured.length) scopes.set(AGENT_GROUP_ORDER_SCOPE, configured.map(({ id }) => id))
+    for (const section of grouped.sections) {
+      for (const { profile, items } of section.items) scopes.set(agentGroupRowScope(profile.id), items.map((item) => item.id))
+    }
   }
   return {
     // A delegated member under a pinned agent shows as it would in a project's group.

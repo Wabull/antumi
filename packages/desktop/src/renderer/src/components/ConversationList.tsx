@@ -7,6 +7,7 @@ import { markConversationsRead, openBeside, perform, selectConversation, selectT
 import { useWindow } from '../window-store'
 import { arrangeItems, compareItems, conversationItem, discussionItem, GROUP_LIMIT, itemArchived, itemConversation, itemOrigin, itemSourceKey, itemTitle, mergePriorities, shownFamilies, shownRows, sortItems, type ItemGroup, type ListItem } from '../conversation-list-items'
 import { overviewShown, useOpenTodos } from '../conversation-todos'
+import { UNGROUPED } from '../agent-groups'
 import { agentGroupRowScope } from '../conversation-agent-groups'
 import { foldedChildren, originSource, type OriginTarget } from '../conversation-list-lineage'
 import { arrangePart, listFeatures, listPreferences, listRows, listState, mergedProjectOrder, mergeGroups, type HostGroup, type ListPart } from '../conversation-list-hosts'
@@ -26,7 +27,7 @@ import { DiscussionContextMenu } from './DiscussionActions'
 import { canSplit } from '../conversation-split'
 import { askConfirm } from '../confirm-dialog'
 import { endConversationDrag, startConversationDrag } from '../conversation-drag'
-import { moveSidebarItem, type OrderPlace, moveSidebarRowToProject, PINNED_PROJECT_ORDER_SCOPE, PROJECT_ORDER_SCOPE, sidebarChildScope, sidebarGroupOrderKey, sidebarGroupRowScope, sidebarKeyboardMove, unsavedGroups, useSidebarOrderDrag, useSidebarProjectDrag, type ProjectDragSource, type ProjectOrderScope, type ProjectPlacement } from '../sidebar-order'
+import { AGENT_GROUP_ORDER_SCOPE, moveSidebarItem, type OrderPlace, moveSidebarRowToProject, PINNED_PROJECT_ORDER_SCOPE, PROJECT_ORDER_SCOPE, sidebarChildScope, sidebarGroupOrderKey, sidebarGroupRowScope, sidebarKeyboardMove, TEAM_ORDER_SCOPE, unsavedGroups, useSidebarOrderDrag, useSidebarProjectDrag, type ProjectDragSource, type ProjectOrderScope, type ProjectPlacement } from '../sidebar-order'
 import { hasPrimaryModifier } from '../shortcut-keys'
 import { setHostPreference, useHostPreferences, type HostPreferences } from '../host-preferences'
 import { CONVERSATION_DENSITIES, CONVERSATION_GROUPS, CONVERSATION_KINDS, CONVERSATION_SORTS, CONVERSATION_VIEWS, setPreference, usePreferences, type Preferences } from '../preferences'
@@ -44,7 +45,7 @@ import { hostColor } from '../host-colors'
 import { Mark } from './HostMark'
 import { FrontScope, ItemScope } from './HostScopes'
 import { OutOfReachMenu } from './OutOfReach'
-import { AgentIcon, ArchiveIcon, ChatIcon, CheckIcon, ChevronDownIcon, CloseIcon, FolderIcon, GearIcon, GroupChatIcon, PencilIcon, PinIcon, PlusIcon, SlidersIcon, TrashIcon } from './icons'
+import { AgentIcon, ArchiveIcon, ChatIcon, CheckIcon, ChevronDownIcon, CloseIcon, FolderIcon, GearIcon, GripIcon, GroupChatIcon, PencilIcon, PinIcon, PlusIcon, SlidersIcon, TrashIcon } from './icons'
 import { ProjectIcon } from './ProjectIcon'
 import { defaultProjectColor, PROJECT_COLORS, projectColorKey, setProjectColor } from '../project-colors'
 import { SidebarSearchField, SidebarSearchToggle } from './SidebarSearch'
@@ -548,7 +549,10 @@ export const ConversationList = memo(function ConversationList() {
   const groups = useMemo(() => mergeGroups(eachPart.map(({ value }) => value), { by: groupBy, sort: savedSort, query: needle }, projects), [eachPart, groupBy, savedSort, needle, projects])
   const partOf = (host: HostKey) => eachPart.find((each) => each.host === host)?.value
   const agents = useMemo(() => eachPart.flatMap(({ value }) => value.agents), [eachPart])
-  const agentSections = useMemo(() => eachPart.flatMap(({ host, value }) => value.agentGroups.map((group) => ({ ...group, host }))), [eachPart])
+  const agentSections = useMemo(() => {
+    const sections = eachPart.flatMap(({ host, value }) => value.agentGroups.map((group) => ({ ...group, host })))
+    return [...sections.filter(({ id }) => id !== UNGROUPED), ...sections.filter(({ id }) => id === UNGROUPED)]
+  }, [eachPart])
   const teams = useMemo(() => eachPart.flatMap(({ host, value }) => value.teams.map((team) => ({ ...team, host }))), [eachPart])
   const profileCount = agentSections.reduce((total, group) => total + group.items.length, 0)
   const discussions = useMemo(
@@ -694,14 +698,14 @@ export const ConversationList = memo(function ConversationList() {
   // A project's key is its path, which another host may have too.
   const projectOrderId = (host: HostKey, id: string) => several ? `${host} ${id}` : id
   const actions = useSteady({
-    moveByKey: ({ host, id, scope }, event) => {
+    moveByKey: ({ host, id, scope, orderId }, event) => {
       if (!scope) return
       const move = sidebarKeyboardMove(orderOf(host, scope) ?? [], id, event.key === 'ArrowDown' ? 1 : -1)
       if (!move) return
       event.preventDefault()
       // Reveal both affected positions so a step across a fold is visible.
       reveals.get(revealKey(host, scope))?.(move.target, move.revealThrough)
-      refocus.current = isProjectOrderScope(scope) ? projectOrderId(host, id) : id
+      refocus.current = orderId ?? id
       moveRow(host, scope, id, move.target, move.edge)
     },
     dragStart: ({ host, id, scope, split, projectMove }, event) => {
@@ -731,6 +735,18 @@ export const ConversationList = memo(function ConversationList() {
     endRename: () => setRenamingId(null),
     toggleFamily
   })
+
+  const headerOrder = (host: HostKey, scope: string, id: string, name: string) => {
+    if (!manual || !orderOf(host, scope)) return undefined
+    const place = { host, scope, id }
+    const apart = eachPart.flatMap((each) => each.host !== host && each.value.scopes.has(scope) ? [{ host: each.host, scope }] : [])
+    const label = t('ConversationList.reorderHeader', { name })
+    return {
+      drop: sidebarDrag.target(place, apart),
+      handle: <button type="button" className="icon-button sidebar-header-grip" aria-label={label} data-tooltip={label}
+        {...sortableProps({ ...place, orderId: `${host} ${scope} ${id}` }, actions)}><GripIcon /></button>
+    }
+  }
 
   const listRow = (host: HostKey, item: ListItem, { heading, markOf, origin, underAgent, relation, family, orderScope, project }: RowPlace,
     extra?: Pick<RowProps, 'teamName' | 'canOpen'>) => {
@@ -815,11 +831,11 @@ export const ConversationList = memo(function ConversationList() {
   const count = groupedByProfile ? profileCount : rowCount + sum((part) => part.teamRows)
 
   return (
-    <nav ref={sidebar} className="conversation-list" data-density={density} aria-label={t('ConversationList.conversations')}>
+    <nav ref={sidebar} className="conversation-list" data-density={density} aria-label={VIEW_LABEL[viewMode]}>
       <header className="task-list-header">
         <h2 className="sidebar-section-title">
           <span className="sidebar-section-icon"><ChatIcon /></span>
-          <span>{t('sidebar.conversations')}</span>
+          <span className="conversation-list-view-title">{VIEW_LABEL[viewMode]}</span>
           <span className="count" title={groupedByProfile ? t('ConversationList.agentCount', { count }) : undefined}>{count}</span>
         </h2>
         <SidebarSearchToggle
@@ -850,7 +866,7 @@ export const ConversationList = memo(function ConversationList() {
       <div id="sidebar-conversations" className="sidebar-section-content">
       {showTeams && <>
         <ConversationTeams teams={teams} current={section === 'tasks' ? selectedTask : null} memberChat={selectedMemberChat}
-          query={needle} hitsOf={messageHits.of}
+          query={needle} hitsOf={messageHits.of} orderFor={(host, id, name) => headerOrder(host, TEAM_ORDER_SCOPE, id, name)}
           homeRow={(host, home, name, canOpen) => listRow(host, conversationItem(home),
             { heading: 'none', markOf: rowMark, origin: null, underAgent: true }, { teamName: name, canOpen })}
           taskRow={(host, id, canOpen) => {
@@ -972,6 +988,7 @@ export const ConversationList = memo(function ConversationList() {
         })}
       {groupedByProfile && <>
         <ConversationAgentGroups sections={agentSections} query={needle} hitsOf={messageHits.of} current={current} markOf={rowMark} interrupted={interruptedHost}
+          orderFor={(host, id, name) => headerOrder(host, AGENT_GROUP_ORDER_SCOPE, id, name)}
           rows={(host, entry) => entry.items.map((item) => row(host, item, {
             heading: 'none', markOf: () => null, origin: itemOrigin(item), underAgent: true,
             orderScope: manual ? agentGroupRowScope(entry.profile.id) : undefined

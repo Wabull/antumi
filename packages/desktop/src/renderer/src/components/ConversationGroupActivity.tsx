@@ -20,14 +20,14 @@ export function ConversationGroupActivity({ items }: { items: readonly ListItem[
   return <ConversationActivityBadge counts={groupActivity(items, unseen)} />
 }
 
-export function ConversationActivityBadge({ counts }: { counts: GroupActivity }) {
+export function ConversationActivityBadge({ counts, id }: { counts: GroupActivity; id?: string }) {
   const signals = SIGNALS.filter(({ kind }) => counts[kind] > 0)
   const primary = signals[0]
   if (!primary) return null
   const description = signals.map(({ kind, message }) => t(message, { count: counts[kind] })).join(' · ')
   const { kind, Icon } = primary
   return (
-    <span className="conversation-group-activity" role="img" aria-label={description} title={description}>
+    <span className="conversation-group-activity" id={id} role="img" aria-label={description} title={description}>
       <span className="conversation-group-signal" data-state={kind} aria-hidden="true">
         <Icon />
         <span>{counts[kind]}</span>
