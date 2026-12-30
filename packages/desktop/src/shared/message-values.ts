@@ -4621,6 +4621,8 @@ export interface MessageValues {
   "ConversationTeams.noMatch": NoValues
   "ConversationTeams.noTeams": NoValues
   "ConversationTeams.homeUnavailable": NoValues
+  "ConversationTeams.reorderWithLead": { name: unknown; lead: unknown }
+  "ConversationTeams.reorderNumbered": { name: unknown; number: number }
   "ConversationTeams.workToggle": { name: unknown }
   "ConversationTeams.noChat": NoValues
   "ConversationTeams.otherChats": NoValues

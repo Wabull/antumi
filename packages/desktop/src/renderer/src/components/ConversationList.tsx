@@ -11,6 +11,7 @@ import { UNGROUPED } from '../agent-groups'
 import { agentGroupRowScope } from '../conversation-agent-groups'
 import { foldedChildren, originSource, type OriginTarget } from '../conversation-list-lineage'
 import { arrangePart, headerReorderHostNames, listFeatures, listPreferences, listRows, listState, mergedProjectOrder, mergeGroups, type HostGroup, type ListPart } from '../conversation-list-hosts'
+import { teamReorderNames } from '../conversation-teams'
 import { foldGroup, useGroupFolds } from '../conversation-group-folds'
 import { attentionSummaryMode } from '../attention-summaries'
 import { hostForNew, openHostSettings } from '../front-host'
@@ -567,6 +568,8 @@ export const ConversationList = memo(function ConversationList() {
   const sectioned = agents.length > 0 || discussions.length > 0 || profileCount > 0 || showTeams
   const manual = savedSort === 'manual' && !searching
   const reorderHostNames = manual && several && (showTeams || groupedByProfile) ? headerReorderHostNames(listedHosts) : null
+  const reorderTeamNames = useMemo(() => manual && showTeams
+    ? new Map(eachPart.map(({ host, value }) => [host, teamReorderNames(value.teams)])) : null, [eachPart, manual, showTeams])
   const itemById = (id: string): ListItem | undefined => {
     for (const { value } of rows) {
       const item = value.items.find((each) => each.id === id)
@@ -870,7 +873,8 @@ export const ConversationList = memo(function ConversationList() {
       <div id="sidebar-conversations" className="sidebar-section-content">
       {showTeams && <>
         <ConversationTeams teams={teams} current={section === 'tasks' ? selectedTask : null} memberChat={selectedMemberChat}
-          query={needle} hitsOf={messageHits.of} orderFor={(host, id, name) => headerOrder(host, TEAM_ORDER_SCOPE, id, name)}
+          query={needle} hitsOf={messageHits.of}
+          orderFor={(host, id, name) => headerOrder(host, TEAM_ORDER_SCOPE, id, reorderTeamNames?.get(host)?.get(id) ?? name)}
           homeRow={(host, home, name, canOpen) => listRow(host, conversationItem(home),
             { heading: 'none', markOf: rowMark, origin: null, underAgent: true }, { teamName: name, canOpen })}
           taskRow={(host, id, canOpen) => {

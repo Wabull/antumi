@@ -4952,6 +4952,8 @@
     "noMatch": "Nenhuma equipe encontrada",
     "noTeams": "Nenhuma equipe nos computadores exibidos",
     "homeUnavailable": "Conversa inicial da liderança indisponível",
+    "reorderWithLead": "{name} ({lead})",
+    "reorderNumbered": "{name} (Equipe {number, number})",
     "workToggle": "Trabalho de {name}",
     "noChat": "Sem conversa vinculada",
     "otherChats": "Outras conversas"

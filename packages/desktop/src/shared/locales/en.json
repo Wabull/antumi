@@ -4952,6 +4952,8 @@
     "noMatch": "No matching teams",
     "noTeams": "No teams on the shown computers",
     "homeUnavailable": "Lead Home unavailable",
+    "reorderWithLead": "{name} ({lead})",
+    "reorderNumbered": "{name} (Team {number, number})",
     "workToggle": "Work for {name}",
     "noChat": "No linked chat",
     "otherChats": "Other chats"

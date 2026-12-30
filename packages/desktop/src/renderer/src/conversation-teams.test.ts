@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { AgentProfile, Squad, SquadRun, SquadWork, Task, type Conversation } from '@antumi/protocol'
 import { ConversationList } from './components/ConversationList'
 import { arrangePart, listRows, listState, type ListState } from './conversation-list-hosts'
-import { openTeamHome, sidebarTeams, teamChatOnHost, teamHomeOnHost } from './conversation-teams'
+import { openTeamHome, sidebarTeams, teamChatOnHost, teamHomeOnHost, teamReorderNames, type SidebarTeam } from './conversation-teams'
 import { coreOf, hostOf, registerHost, removeHost } from './hosts'
 import { setLocale } from './i18n'
 import { usePreferences } from './preferences'
@@ -65,6 +65,22 @@ const runningRun = { ...surveyRun, summary: null, works: [running] }
 const unrelatedApproval = { ...main, squadRunId: undefined }
 
 describe('Teams sidebar', () => {
+  it('reserves ordinary grip names and assigns stable fallbacks among same-host Teams', () => {
+    setLocale('en')
+    const unavailable = { home: null, firstHome: null, tasks: [] }
+    const delivery = { ...squad, name: 'Delivery' }
+    const teams: SidebarTeam[] = [
+      { ...unavailable, squad: delivery, home: { ...home, title: 'Amber Home' } },
+      { ...unavailable, squad: { ...delivery, id: idle.id }, firstHome: { ...profile, name: 'Jade' } },
+      { ...unavailable, squad: { ...delivery, id: id(13) } },
+      { ...unavailable, squad: { ...squad, id: id(14), name: 'Delivery (Amber  Home)' } },
+      { ...unavailable, squad: { ...squad, id: id(15), name: 'Delivery (Team  1)' } }
+    ]
+    const names = new Map([[squad.id, 'Delivery (Team 2)'], [idle.id, 'Delivery (Jade)'], [id(13), 'Delivery (Team 3)']])
+    expect(teamReorderNames(teams)).toEqual(names)
+    expect(teamReorderNames([...teams].reverse())).toEqual(names)
+  })
+
   it('uses the exact Home for each saved Team, including one with the same lead and no work', () => {
     const teams = project()
     expect(teams.map(({ squad, home, tasks }) => [squad.id, home?.id, tasks.map(({ id, runId }) => [id, runId])])).toEqual([

@@ -4,7 +4,7 @@ import { agentHome, openAgentHome } from './agent-home'
 import { conversationItem, itemMatches, taskItem } from './conversation-list-items'
 import type { CoreState } from './host-store'
 import { coreOf, hostOf } from './hosts'
-import { getLanguage } from './i18n'
+import { getLanguage, t } from './i18n'
 import type { MessageHits } from './message-hits'
 import { orderedWorks } from './squad-progress'
 import { latestSquadRun, teamStatus } from './work-activity'
@@ -148,6 +148,44 @@ export function sidebarTeams(state: TeamState, runs: ReadonlyMap<string, SquadRu
   }
   return [...teams.values()].filter(({ squad, tasks }) => !query || tasks.length > 0 || named.has(squad.id))
     .sort((a, b) => a.squad.name.localeCompare(b.squad.name, getLanguage()))
+}
+
+export function teamReorderNames(teams: readonly SidebarTeam[]): ReadonlyMap<string, string> {
+  const comparable = (name: string) => name.trim().replace(/\s+/g, ' ')
+  const counts = new Map<string, number>()
+  const count = (name: string) => counts.get(comparable(name)) ?? 0
+  const reserve = (name: string) => counts.set(comparable(name), count(name) + 1)
+  for (const { squad } of teams) reserve(squad.name)
+
+  // Number teams by saved identity so moving a grip never changes its name.
+  const repeated = teams.filter(({ squad }) => count(squad.name) > 1)
+    .sort((a, b) => a.squad.createdAt - b.squad.createdAt || a.squad.id.localeCompare(b.squad.id))
+  const leadNames = new Map<string, string>()
+  for (const { squad, home, firstHome } of repeated) {
+    const lead = (home?.title ?? firstHome?.name)?.trim()
+    if (!lead) continue
+    const name = t('ConversationTeams.reorderWithLead', { name: squad.name, lead })
+    leadNames.set(squad.id, name)
+    reserve(name)
+  }
+
+  const names = new Map<string, string>()
+  const nextNumber = new Map<string, number>()
+  for (const { squad } of repeated) {
+    const leadName = leadNames.get(squad.id)
+    if (leadName && count(leadName) === 1) {
+      names.set(squad.id, leadName)
+      continue
+    }
+    const key = comparable(squad.name)
+    let number = nextNumber.get(key) ?? 1
+    let name = t('ConversationTeams.reorderNumbered', { name: squad.name, number })
+    while (count(name) > 0) name = t('ConversationTeams.reorderNumbered', { name: squad.name, number: ++number })
+    nextNumber.set(key, number + 1)
+    names.set(squad.id, name)
+    reserve(name)
+  }
+  return names
 }
 
 function currentAssignments(works: readonly SquadWork[]): Set<string> {

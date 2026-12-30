@@ -4952,6 +4952,8 @@
     "noMatch": "没有匹配的团队",
     "noTeams": "显示的电脑上没有团队",
     "homeUnavailable": "队长的主页会话不可用",
+    "reorderWithLead": "{name}（{lead}）",
+    "reorderNumbered": "{name}（团队 {number, number}）",
     "workToggle": "查看{name}的工作",
     "noChat": "没有关联会话",
     "otherChats": "其他会话"
