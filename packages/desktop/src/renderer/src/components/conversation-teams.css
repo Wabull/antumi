@@ -58,5 +58,5 @@ button.sidebar-team-assignment[aria-current='true'] { background: var(--surface)
 .sidebar-team-agent svg { width: 14px; height: 14px; }
 .sidebar-team-work-status { color: var(--text-muted); white-space: nowrap; }
 .sidebar-team-work-status[data-awaiting] { color: var(--warning-text); }
-.conversation-list[data-density='compact'] .sidebar-team-tasks .task-row-meta:has(.conversation-task-status:is([data-state='awaiting'], [data-status='review'])) { display: block; }
+.conversation-list[data-density='compact'] .sidebar-team-tasks .task-row-meta:has(.conversation-task-status[data-status='review']) { display: block; }
 @media (prefers-reduced-motion: reduce) { .sidebar-team-toggle svg { transition: none; } }

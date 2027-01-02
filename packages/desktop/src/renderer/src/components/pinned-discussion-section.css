@@ -1,6 +1,5 @@
 /* The 群聊 section under the agents: a group like the others, whose rows are the pinned group chats,
    as tall as the agents' rows so their tiled faces can be told apart. */
-.conversation-list[data-density='comfortable'] .pinned-discussion-row { --mark-rows: 2; --mark-size: 36px; }
 .pinned-discussion-row .conversation-live[data-state='running'] { color: var(--status-running); }
 
 /* A group chat's picture (DiscussionAvatar): its members' faces in a square, two or three across,

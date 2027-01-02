@@ -274,7 +274,7 @@ describe('status on Teams task rows', () => {
       const [row] = elements(node, (element) => element.getAttribute('data-task-id') === survey.id)
       if (!row) throw new Error('Missing native task row')
       return {
-        status: elements(row, (element) => element.getAttribute('data-status') === 'running')[0]?.textContent,
+        status: elements(row, (element) => element.getAttribute('class') === 'conversation-standing-word')[0]?.textContent,
         glyph: elements(row, (element) => element.getAttribute('data-glyph') !== null)[0]?.getAttribute('data-glyph')
       }
     }
