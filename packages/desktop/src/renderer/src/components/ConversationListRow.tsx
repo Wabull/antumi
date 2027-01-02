@@ -361,6 +361,7 @@ function ConversationRow({ conversation, pull, host, heading, mark, interrupted,
     type="button"
     className="task-row conversation-row"
     data-conversation-id={conversation.id}
+    data-under-agent={underAgent || undefined}
     data-menu-open={menuOpen || undefined}
     data-interrupted={interrupted || undefined}
     aria-current={current}

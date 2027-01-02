@@ -3,7 +3,7 @@ import { groupSections, UNGROUPED } from './agent-groups'
 import { agentHome } from './agent-home'
 import { conversationItem, itemPinned, sortItems, type ItemPriorities, type ListItem } from './conversation-list-items'
 import { t } from './i18n'
-import { itemAgent } from './pinned-agent-items'
+import { listedAgents } from './pinned-agent-items'
 import type { Preferences } from './preferences'
 import { AGENT_GROUP_ORDER_SCOPE, applySidebarOrder } from './sidebar-order'
 
@@ -25,11 +25,12 @@ export function arrangeAgentGroups(items: readonly ListItem[], profiles: readonl
   const homes = new Map(profiles.map((profile) => [profile.id, homeConversations ? agentHome(profile, homeConversations) : null]))
   const homeIds = new Set([...homes.values()].flatMap((home) => home ? [home.id] : []))
   const byProfile = new Map<string, ListItem[]>(profiles.map((profile) => [profile.id, []]))
+  const under = listedAgents(items, new Set(byProfile.keys()), homes)
   const rest: ListItem[] = []
   for (const item of items) {
     // Home is the agent row even when core has pinned its conversation.
     if (item.kind === 'conversation' && homeIds.has(item.id)) continue
-    const own = byProfile.get(itemAgent(item) ?? '')
+    const own = byProfile.get(under.get(item.id) ?? '')
     // Pinned chats keep their own section, including when their agent is collapsed.
     if (!own || itemPinned(item)) rest.push(item)
     else if (!match || match(item)) own.push(item)

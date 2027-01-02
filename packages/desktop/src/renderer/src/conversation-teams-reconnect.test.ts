@@ -81,7 +81,8 @@ function view(host: HostKey, snapshot: Snapshot) {
   }
 }
 
-const unconfirmed = (title: string) => ({ ordinaryTaskTitle: title, canOpen: false, currentWork: [], workWithActivity: [] })
+const ungrouped = (title: string) => ({ ordinaryTaskTitle: title, canOpen: false, currentWork: [], workWithActivity: [] })
+const lastKnown = ({ work }: Snapshot) => ({ ordinaryTaskTitle: null, canOpen: true, currentWork: [work.id], workWithActivity: [work.id] })
 
 describe('Teams sidebar on reconnect', () => {
   const stop: (() => void)[] = []
@@ -107,7 +108,7 @@ describe('Teams sidebar on reconnect', () => {
     stop.push(startHostConnection(host))
   }
 
-  it.each(['pending', 'failed'])('keeps the task and Other chats available when the new run read is %s', async (result) => {
+  it.each(['pending', 'failed'])('keeps the last known team rows and Other chats when the new run read is %s', async (result) => {
     const { first, next, otherChat, memberChat } = fixture(100, 'Survey')
     const other = fixture(200, 'Review').first
     const initial = socket(first)
@@ -141,8 +142,8 @@ describe('Teams sidebar on reconnect', () => {
     }
     expect(reconnect.methods().filter((method) => /^conversations\./.test(method))).toEqual(['conversations.list'])
     expect(view(BOX, other)).toMatchObject({ canOpen: true, currentWork: [other.work.id], workWithActivity: [other.work.id] })
-    expect(view(HERE, first)).toEqual(unconfirmed(next.task.title))
-    expect(offline).toEqual(unconfirmed(first.task.title))
+    expect(view(HERE, first)).toEqual(lastKnown(first))
+    expect(offline).toEqual(lastKnown(first))
 
     if (result === 'pending') {
       runs.finish([next.run])
@@ -151,7 +152,7 @@ describe('Teams sidebar on reconnect', () => {
     }
   })
 
-  it('keeps an earlier connection response and task history from authorizing stale work', async () => {
+  it('keeps late replies of an earlier connection and older runs of a task out of the team', async () => {
     const { first, next } = fixture(100, 'Survey')
     const previous = delayedRuns()
     const current = delayedRuns()
@@ -175,14 +176,15 @@ describe('Teams sidebar on reconnect', () => {
     previous.finish([first.run])
     await vi.advanceTimersByTimeAsync(0)
     expect(coreOf(HERE).getState().squadRuns).toEqual({})
-    expect(view(HERE, first)).toEqual(unconfirmed(next.task.title))
+    expect(view(HERE, first)).toEqual(ungrouped(next.task.title))
 
     current.finish([next.run])
     await vi.advanceTimersByTimeAsync(0)
     expect(canOpen(HERE, next)).toBe(true)
-    // The task inspector can still merge historical reads into the shared run cache.
-    coreOf(HERE).setState({ squadRuns: { [first.run.id]: first.run } })
+    // The task inspector merges the task's earlier runs into the same store.
+    const earlier = { ...first.run, id: uuid(150), createdAt: 0 }
+    coreOf(HERE).setState((state) => ({ squadRuns: { ...state.squadRuns, [earlier.id]: earlier } }))
     expect(view(HERE, next)).toMatchObject({ canOpen: true, currentWork: [next.work.id], workWithActivity: [next.work.id] })
-    expect(offline).toEqual(unconfirmed(first.task.title))
+    expect(offline).toEqual(lastKnown(first))
   })
 })

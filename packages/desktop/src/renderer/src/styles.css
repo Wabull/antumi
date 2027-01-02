@@ -839,7 +839,7 @@ body.stacked-panel-resizing * {
 .agent-group-toggle:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 @media (prefers-reduced-motion: reduce) { .agent-group-toggle svg { transition: none; } }
 .conversation-list .agent-group-chats { padding: 0; }
-.agent-group-chats .agent-status-mark:has(> :is(.agent-avatar, .agent-mark)) { visibility: hidden; }
+.agent-group-chats [data-under-agent] > .agent-status-mark:has(> :is(.agent-avatar, .agent-mark)) { visibility: hidden; }
 .agent-group-empty { padding-inline-start: 24px; font-size: 12px; }
 /* A group's heading folds it; the chevron sits where the rows' icons do. */
 .conversation-group-fold { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 4px 12px; border: 0; border-radius: var(--radius-sm); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }

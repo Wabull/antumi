@@ -2024,14 +2024,14 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
         connectedEndpoint = { port: endpoint.port, token: endpoint.token }
         opened = rpc
         let disconnected = false
-        const clearConnection = () => {
+        const closed = rpc.closed.then(() => {
           disconnected = true
-          if (coreOf(host).getState().rpc === rpc) coreOf(host).setState({ rpc: null, teamSidebarRuns: null })
-        }
-        const closed = rpc.closed.then(clearConnection)
+          if (coreOf(host).getState().rpc === rpc) coreOf(host).setState({ rpc: null })
+        })
         const superseded = new Promise<void>((resolve) => {
           supersedeActiveRpc = () => {
-            clearConnection()
+            disconnected = true
+            if (coreOf(host).getState().rpc === rpc) coreOf(host).setState({ rpc: null })
             resolve()
           }
         })
@@ -2095,10 +2095,7 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
         rpc.on('squads.runChanged', ({ run }) => {
           if (isOthers(host, run.taskId)) return
           runChanges?.set(run.id, run)
-          coreOf(host).setState((state) => ({
-            squadRuns: { ...state.squadRuns, [run.id]: run },
-            ...(state.rpc === rpc && state.teamSidebarRuns && { teamSidebarRuns: { ...state.teamSidebarRuns, [run.id]: run } })
-          }))
+          coreOf(host).setState((state) => ({ squadRuns: { ...state.squadRuns, [run.id]: run } }))
         })
         if (full) rpc.on('git.changed', () => coreOf(host).setState((s) => ({ gitRevision: s.gitRevision + 1 })))
         rpc.on('tasks.changed', ({ task }) => {
@@ -2118,9 +2115,7 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
           forgetSidebarOrder(id)
           if (!summariesLoaded) taskChanges.set(id, null)
           if (useWindow.getState().selectedId === id) useWindow.setState({ selectedId: null })
-          const remaining = (runs: Readonly<Record<string, SquadRun>>) => Object.fromEntries(Object.entries(runs).filter(([, run]) => run.taskId !== id))
-          coreOf(host).setState((s) => ({ tasks: without(s.tasks, id), squadRuns: remaining(s.squadRuns),
-            ...(s.rpc === rpc && s.teamSidebarRuns && { teamSidebarRuns: remaining(s.teamSidebarRuns) }) }))
+          coreOf(host).setState((s) => ({ tasks: without(s.tasks, id), squadRuns: Object.fromEntries(Object.entries(s.squadRuns).filter(([, run]) => run.taskId !== id)) }))
         })
         rpc.on('conversations.changed', ({ conversation }) => {
           if (isOthers(host, conversation.id)) return
@@ -2326,7 +2321,7 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
         if (full) loadStartupQuota(host, rpc)
         const { settings: changedChatSettings } = pendingChatSettings
         coreOf(host).setState((s) => ({
-          rpc, connection: 'connected', connectionError: null, teamSidebarRuns: null,
+          rpc, connection: 'connected', connectionError: null,
           chatSettings: changedChatSettings,
           chatSettingsStatus: changedChatSettings ? 'ready' : supportsChatSettings ? 'loading' : 'unsupported',
           ...(full && !rpc.features.includes('model-providers') ? { modelProviders: [], providerQuotaAlerts: [] } : {}),
@@ -2351,10 +2346,8 @@ export function startHostConnection(host: HostKey, scope: 'app' | 'requests' | '
             runChanges = null
             if (!runs) return
             const merged = replaySummaryChanges(runs, changes)
-            coreOf(host).setState((s) => {
-              if (s.rpc !== rpc) return s
-              const squadRuns = Object.fromEntries(Object.entries(merged).filter(([, run]) => s.tasks[run.taskId]))
-              return { squadRuns, ...(full && { teamSidebarRuns: squadRuns }) }
+            coreOf(host).setState((s) => s.rpc !== rpc ? s : {
+              squadRuns: Object.fromEntries(Object.entries(merged).filter(([, run]) => s.tasks[run.taskId]))
             })
           })
         }

@@ -13,6 +13,7 @@ import { foldedChildren, originSource, type OriginTarget } from '../conversation
 import { arrangePart, headerOrderId, headerReorderHostNames, headerReorderLabels, listFeatures, listPreferences, listRows, listState, mergedProjectOrder, mergeGroups, type HostGroup, type ListPart } from '../conversation-list-hosts'
 import { teamReorderNames } from '../conversation-teams'
 import { foldGroup, useGroupFolds } from '../conversation-group-folds'
+import { itemAgent } from '../pinned-agent-items'
 import { attentionSummaryMode } from '../attention-summaries'
 import { hostForNew, openHostSettings } from '../front-host'
 import { showEveryHost, useShownHosts, type ShownHosts } from '../host-filter'
@@ -461,8 +462,9 @@ const familyKeys = (family: { expanded: boolean; toggle: () => void } | null) =>
 
 // Where a row is listed: under which heading, whose project it may be dragged out of (null: none),
 // and its place in the order set by hand. `projectTarget` is the project a row of another project
-// may be dropped onto beside it.
-type RowPlace = { heading: GroupBy; markOf: HostMarks['row']; origin: ItemOrigin | null; orderScope?: string; apart?: OrderPlace[]; project?: string | null; projectTarget?: string; underAgent?: true; relation?: OriginKind; child?: true; family?: { node: LineageNode<ListItem>; expanded: boolean } }
+// may be dropped onto beside it. `underAgent`: the agent it is listed under, or true for a team, which
+// it names only where it runs as another.
+type RowPlace = { heading: GroupBy; markOf: HostMarks['row']; origin: ItemOrigin | null; orderScope?: string; apart?: OrderPlace[]; project?: string | null; projectTarget?: string; underAgent?: string | true; relation?: OriginKind; child?: true; family?: { node: LineageNode<ListItem>; expanded: boolean } }
 type RevealKeyboardMove = (target: string, through: number) => void
 
 // The conversations, group chats and started tasks of every host, in one list.
@@ -765,7 +767,7 @@ export const ConversationList = memo(function ConversationList() {
     return <ConversationListRow host={host} item={item} heading={heading} mark={markOf(host)} interrupted={interruptedHost(host)} now={now} language={getLanguage()}
       current={front} renaming={renamingId === item.id} menuOpen={menu?.id === item.id} pane={pane}
       origin={relation || !state ? null : originSource(origin, state.conversations, state.tasks)?.label ?? null} relation={relation}
-      family={family?.node} expanded={family?.expanded ?? false} underAgent={underAgent ?? false} orderScope={orderScope} project={project}
+      family={family?.node} expanded={family?.expanded ?? false} underAgent={underAgent === true || (underAgent !== undefined && underAgent === itemAgent(item))} orderScope={orderScope} project={project}
       query={needle} hit={searching && conversation ? messageHits.of(host)?.get(conversation.id) : undefined} actions={actions} {...extra} />
   }
   // A family's keyboard fold sits beside its chat button.
@@ -886,7 +888,7 @@ export const ConversationList = memo(function ConversationList() {
       </>}
       <PinnedAgentSection agents={agents} searching={searching} current={section === 'conversations' ? selected : null} now={now} markOf={rowMark} interrupted={interruptedHost}
         // The agent's own row says which computer for all under it.
-        rows={(entry) => entry.families.flatMap((family) => familyRows(entry.host, family, { heading: 'none', markOf: () => null, underAgent: true }))} />
+        rows={(entry) => entry.families.flatMap((family) => familyRows(entry.host, family, { heading: 'none', markOf: () => null, underAgent: entry.profile.id }))} />
       <PinnedDiscussionSection discussions={discussions} searching={searching} current={section === 'discussions' ? selectedDiscussion : null} now={now} markOf={rowMark} interrupted={interruptedHost} tree={!groupedByProfile} />
       {sum((part) => part.held) === 0 || (!searching && visibleCount === 0 && sum((part) => part.putAway) === 0) ? sectioned ? null : <p className="task-list-empty">{kinds === 'discussions' ? t('ConversationList.noGroupChatsYet') : kinds === 'tasks' ? t('ConversationList.noStartedTasksYet') : t('ConversationList.noConversationsYetClickAtTheTopRight')}</p> :
         visibleCount === 0 && archived.length === 0 ? sectioned ? null : messageHits.settled && <p className="task-list-empty">{tr('ConversationList.noConversationsMatch', { needle: needle })}</p> :
@@ -999,7 +1001,7 @@ export const ConversationList = memo(function ConversationList() {
           orderFor={headerOrder} sortedByHand={manual}
           familiesOf={(entry) => itemFamilies(entry.items, { nest: !searching && !manual, sort: sortBy })}
           familyRow={(host, entry, family) => familyRows(host, family, {
-            heading: 'none', markOf: () => null, underAgent: true, orderScope: manual ? agentGroupRowScope(entry.profile.id) : undefined
+            heading: 'none', markOf: () => null, underAgent: entry.profile.id, orderScope: manual ? agentGroupRowScope(entry.profile.id) : undefined
           })} />
         {agentSections.length > 0 && groups.some((group) => group.label === null && group.families.length > 0) && <h3 className="conversation-group-title sidebar-other-chats">{t('ConversationTeams.otherChats')}</h3>}
         {groups.filter((group) => group.label === null).map(renderFlatGroup)}

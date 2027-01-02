@@ -21,11 +21,6 @@ type TeamState = {
   rpc: CoreState['rpc']
   connection?: CoreState['connection']
 }
-const NO_RUNS: Readonly<Record<string, SquadRun>> = {}
-
-export function confirmedTeamRuns({ rpc, teamSidebarRuns }: Pick<CoreState, 'rpc' | 'teamSidebarRuns'>): Readonly<Record<string, SquadRun>> {
-  return rpc && teamSidebarRuns ? teamSidebarRuns : NO_RUNS
-}
 
 export function isCurrentTeamRun(task: Task, run: SquadRun): boolean {
   if (run.taskId !== task.id || run.squad.id !== task.squadId) return false
@@ -107,7 +102,7 @@ export function teamChatOnHost(host: HostKey, squadId: string, teamTask: Pick<Te
   if (hostOf(squadId) !== host || hostOf(teamTask.id) !== host || hostOf(chatId) !== host) return false
   const state = coreOf(host).getState()
   const task = state.tasks[teamTask.id]
-  const run = latestSquadRun(teamTask.id, confirmedTeamRuns(state))
+  const run = latestSquadRun(teamTask.id, state.squadRuns)
   if (state.squads[squadId]?.archivedAt !== null || !task || run?.id !== teamTask.runId
       || run.squad.id !== squadId || !isCurrentTeamRun(task, run)) return false
   const lead = taskChat(task, run, state.conversations)

@@ -152,7 +152,7 @@ describe('Teams sidebar', () => {
     foreign.setState({ conversations: byId(foreignOnly) })
     const original = { ...surveyRun, works: [...surveyRun.works, work(27, extra.id, foreignOnly.id, 'running')] }
     local.setState({ ...state, conversations: { ...state.conversations, [foreignOnly.id]: foreignOnly },
-      teamSidebarRuns: byId(original, secondRun) })
+      squadRuns: byId(original, secondRun) })
     const taskLink = { id: survey.id, runId: original.id }
     const assignment = { memberId: worker.id, workId: assigned.id }
     const open = (id: string, link = assignment) => teamChatOnHost(host, squad.id, taskLink, id, link)
@@ -171,10 +171,10 @@ describe('Teams sidebar', () => {
       local.setState({ agentProfiles: byId({ ...profile, homeConversationId: free.id }) })
       expect(teamHomeOnHost(host, squad.id, home.id)).toBe(false)
       const handoff = { ...temporary, conversationId: main.id, retryOf: assigned.id }
-      local.setState({ teamSidebarRuns: byId({ ...original, works: [assigned, handoff] }) })
+      local.setState({ squadRuns: byId({ ...original, works: [assigned, handoff] }) })
       expect(open(main.id)).toBe(false)
       expect(open(main.id, { memberId: extra.id, workId: handoff.id })).toBe(false)
-      local.setState({ teamSidebarRuns: byId({ ...original, works: [{ ...assigned, state: 'failed' }, handoff] }) })
+      local.setState({ squadRuns: byId({ ...original, works: [{ ...assigned, state: 'failed' }, handoff] }) })
       expect(open(main.id)).toBe(false)
       expect(open(main.id, { memberId: extra.id, workId: handoff.id })).toBe(true)
     } finally {
@@ -269,7 +269,7 @@ describe('status on Teams task rows', () => {
     const root = createRoot(element)
     core.setState({ ...state, conversations: byId(home, leadChat, unrelatedApproval), tasks: byId(survey),
       connection: 'connected', attentionSummaryMode: 'complete', attentionSummaryLoading: false,
-      squadRuns: byId(runningRun), teamSidebarRuns: byId(runningRun) })
+      squadRuns: byId(runningRun) })
     useWindow.setState({ section: 'tasks', selectedId: survey.id })
     usePreferences.setState({ conversationGroup: 'team' })
     const rowStatus = () => {

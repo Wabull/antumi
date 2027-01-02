@@ -168,6 +168,16 @@ describe('Agent groups', () => {
     expect(arranged({ groupedByProfile: false }).agents.map(({ profile }) => profile.id)).toEqual([active.id])
   })
 
+  it('lists a chat handed to another agent with its caller', () => {
+    const handed = chat(9, '/code/app', { profile: ungrouped, parentConversationId: namedChat.id })
+    const part = arranged({}, { ...state, conversations: { ...state.conversations, [handed.id]: handed } })
+    expect(grouped(part)).toEqual([
+      ['Review 2', [['Echo', []]]],
+      ['Review 10', [['Scout', [task.id, handed.id, otherChat.id, namedChat.id]]]],
+      ['Ungrouped', [['Lark', []]]]
+    ])
+  })
+
   it('keeps chat-kind filters and discovers a bot or its chat through search', () => {
     expect(grouped(arranged({ kinds: 'tasks' }))).toEqual([['Review 10', [['Scout', [task.id]]]]])
     expect(grouped(arranged({ kinds: 'discussions' }))).toEqual([])
