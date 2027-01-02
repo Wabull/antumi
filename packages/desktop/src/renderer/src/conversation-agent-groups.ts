@@ -8,7 +8,7 @@ import type { Preferences } from './preferences'
 import { AGENT_GROUP_ORDER_SCOPE, applySidebarOrder } from './sidebar-order'
 
 export type AgentGroupEntry = { profile: AgentProfile; home: Conversation | null; homeSupported: boolean; items: ListItem[] }
-export type AgentGroupSection = { id: string; label: string; tone?: number; items: AgentGroupEntry[]; avatars: readonly AgentProfile[] }
+export type AgentGroupSection = { id: string; label: string; tone?: number; items: AgentGroupEntry[] }
 
 export const agentGroupRowScope = (id: string) => `agent-group:${id}`
 
@@ -43,18 +43,8 @@ export function arrangeAgentGroups(items: readonly ListItem[], profiles: readonl
     return [{ profile, home, homeSupported: homeConversations !== null, items: order ? applySidebarOrder(sorted, order[agentGroupRowScope(profile.id)] ?? [], (item) => item.id, 'first') : sorted }]
   })
   const ungrouped = t('AgentGroups.ungrouped')
-  const avatars = new Map<string, AgentProfile[]>()
-  // A member keeps its place in the header when activity, filters, or search results change.
-  for (const profile of [...profiles].sort((a, b) => a.id.localeCompare(b.id))) {
-    if (!profile.groupId) continue
-    const sample = avatars.get(profile.groupId) ?? []
-    if (sample.length < 3) {
-      sample.push(profile)
-      avatars.set(profile.groupId, sample)
-    }
-  }
   const sections = groupSections(entries, ({ profile }) => profile.groupId, groups, ungrouped)
-    .map((section) => ({ ...section, label: section.label ?? ungrouped, avatars: avatars.get(section.id) ?? [] }))
+    .map((section) => ({ ...section, label: section.label ?? ungrouped }))
   if (!order) return { sections, rest }
   const configured = sections.filter(({ id }) => id !== UNGROUPED)
   const ordered = applySidebarOrder(configured, order[AGENT_GROUP_ORDER_SCOPE] ?? [], (section) => section.id, 'first')

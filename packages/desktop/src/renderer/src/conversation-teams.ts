@@ -109,7 +109,7 @@ export function teamChatOnHost(host: HostKey, squadId: string, teamTask: Pick<Te
   const task = state.tasks[teamTask.id]
   const run = latestSquadRun(teamTask.id, confirmedTeamRuns(state))
   if (state.squads[squadId]?.archivedAt !== null || !task || run?.id !== teamTask.runId
-      || run.squad.id !== squadId || run.state === 'paused' || !isCurrentTeamRun(task, run)) return false
+      || run.squad.id !== squadId || !isCurrentTeamRun(task, run)) return false
   const lead = taskChat(task, run, state.conversations)
   if (!lead) return false
   if (!link) return lead.id === chatId
@@ -138,7 +138,7 @@ export function sidebarTeams(state: TeamState, runs: ReadonlyMap<string, SquadRu
   for (const run of ordered) {
     const team = teams.get(run.squad.id)
     const task = tasks[run.taskId]
-    if (!team || !task || run.state === 'paused' || !isCurrentTeamRun(task, run)) continue
+    if (!team || !task || !isCurrentTeamRun(task, run)) continue
     const chat = taskChat(task, run, conversations)
     if (!chat) continue
     const works = assignments(task, run, conversations)

@@ -4758,9 +4758,7 @@
     "alsoCleanTheirWorktrees": "Limpar também {count} {count, plural, one {worktree} other {worktrees}}"
   },
   "ConversationList": {
-    "view": "Visualização",
-    "chatListView": "Bate-papos",
-    "agentGroupsView": "Grupos de agentes",
+    "listTitle": "Bate-papos",
     "agentCount": "{count, plural, one {# agente} other {# agentes}}",
     "reorderHeader": "Reordenar {name}",
     "reorderHeaderWithContext": "{label} ({host}, {kind, select, team {Equipe} other {Grupo de agentes}} {number, number})",
@@ -4785,7 +4783,7 @@
     "moveToProject": "Mover",
     "moveToProjectConfirm": "Mover “{value1}” para {value2}? O agente continua no novo projeto a partir de uma transferência desse chat e não pode retomar a sessão anterior.",
     "noGrouping": "Sem agrupamento",
-    "agent": "Agent",
+    "agentTool": "Ferramenta de agente",
     "runStatus": "Status de execução",
     "month": "Mês",
     "recentActivity": "Atividade recente",
@@ -4951,7 +4949,6 @@
   },
   "ConversationTeams": {
     "noMatch": "Nenhuma equipe encontrada",
-    "noTeams": "Nenhuma equipe nos computadores exibidos",
     "homeUnavailable": "Conversa inicial da liderança indisponível",
     "reorderWithLead": "{name} ({lead})",
     "reorderNumbered": "{name} (Equipe {number, number})",

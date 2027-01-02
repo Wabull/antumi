@@ -38,15 +38,13 @@ it('remembers monthly conversation grouping after restarting', async () => {
   expect(usePreferences.getState().conversationGroup).toBe('month')
 })
 
-it.each(['agentGroups', 'teams'] as const)('keeps Chat list as the default and remembers opting into %s', async (view) => {
-  storage.set('antumi.preferences', JSON.stringify({ conversationGroup: 'month' }))
+it.each(['profile', 'team'] as const)('remembers grouping by %s', async (group) => {
   const { setPreference, usePreferences } = await import('./preferences')
-  expect(usePreferences.getState().conversationView).toBe('list')
-  setPreference('conversationView', view)
+  expect(usePreferences.getState().conversationGroup).toBe('project')
+  setPreference('conversationGroup', group)
   vi.resetModules()
   const { usePreferences: reloaded } = await import('./preferences')
-  expect(reloaded.getState().conversationView).toBe(view)
-  expect(reloaded.getState().conversationGroup).toBe('month')
+  expect(reloaded.getState().conversationGroup).toBe(group)
 })
 
 it('defaults browserCaptureStyles to false and remembers opting in after restarting', async () => {

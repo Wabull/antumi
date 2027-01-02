@@ -1,6 +1,6 @@
 import { Fragment, memo, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { shallow } from 'zustand/shallow'
-import { checkArchiveDiscussion, checkMoveConversationProject, sourceLabel, type Conversation, type ConversationSearchHit, type Discussion, type LineageNode, type OriginKind, type Task } from '@antumi/protocol'
+import { checkArchiveDiscussion, checkMoveConversationProject, sourceLabel, type Conversation, type ConversationSearchHit, type Discussion, type LineageNode, type OriginKind, type Squad, type Task } from '@antumi/protocol'
 import type { HostKey } from '../../../shared/backend-location'
 import { requestChatFind } from '../chat-find-requests'
 import { sameItem, taskArchived, type ListItem } from '../conversation-list-items'
@@ -15,7 +15,7 @@ import { HostScope, useHostKey } from '../host-scope'
 import { getLanguage, t } from '../i18n'
 import { useAgentIdentity } from '../agent-identity'
 import { STATUS_LABEL } from '../labels'
-import { usePreferences, type Preferences } from '../preferences'
+import { usePreferences, type RowGrouping } from '../preferences'
 import type { PullRequestLine } from '../pull-requests'
 import type { ProjectDragSource } from '../sidebar-order'
 import { saveTaskText } from '../unsaved-edits'
@@ -35,9 +35,10 @@ import { PluginBadges } from './PluginBadges'
 import { ProjectIcon } from './ProjectIcon'
 import { projectName, projectNames } from './ProjectPicker'
 import { SourceCommentBadge } from './SourceUpdatesPanel'
+import { SquadMark } from './TeamBadge'
 import { TitleEditor } from './TitleEditor'
 
-type GroupBy = Preferences['conversationGroup']
+type GroupBy = RowGrouping
 
 // What the list does for its rows, one for all of them and the same from one drawing to the next.
 export type RowActions = {
@@ -75,7 +76,7 @@ export function sortableProps(row: SortableRow, actions: Pick<RowActions, 'moveB
 
 // How a row stands among those around it. `origin` names its source unless it sits right under it
 // (`relation`, said from the root's side); `family` is a root with what came from it, folded or not.
-// `underAgent`: listed under its pinned agent, whose name it need not carry. `project`: the one a row
+// `underAgent`: listed under its agent or team, whose name it need not carry. `project`: the one a row
 // may be dragged out of, null for none; undefined where rows are not moved between projects.
 export type RowProps = {
   host: HostKey
@@ -100,7 +101,8 @@ export type RowProps = {
   project?: string | null
   query: string
   hit?: ConversationSearchHit
-  teamName?: string
+  // The team whose lead's home this is: the row stands for the team, by its badge and name.
+  squad?: Squad
   canOpen?: () => boolean
   actions: RowActions
 }
@@ -207,7 +209,7 @@ function TaskMark({ task, conversation, team, waiting = false }: { task: Task; c
 
 // As a conversation's. A team says how all of it stands, and its name; a task of one says its own
 // status where its chat at rest would say nothing.
-function TaskMeta({ task, conversation, team, standing, pull, heading = 'none', origin = null }: { task: Task; conversation: Conversation; team?: TeamStatus; standing: RowStanding; pull?: PullRequestLine; heading?: GroupBy; origin?: string | null }) {
+function TaskMeta({ task, conversation, team, standing, pull, heading = 'none', origin = null, underTeam = false }: { task: Task; conversation: Conversation; team?: TeamStatus; standing: RowStanding; pull?: PullRequestLine; heading?: GroupBy; origin?: string | null; underTeam?: boolean }) {
   const host = useHostKey()
   useHostPreferences((p) => p.projectNames)
   const { label: agent } = useAgentIdentity(conversation)
@@ -221,7 +223,7 @@ function TaskMeta({ task, conversation, team, standing, pull, heading = 'none', 
     team ? (resting || standing.glyph === 'unseen') && <span className="conversation-task-status" data-status={task.status}>{team.label}</span>
       : (resting || task.status !== 'running') && <span className="conversation-task-status" data-status={task.status}>{STATUS_LABEL[task.status]}</span>,
     resting && pull && <span className="conversation-live">{pullText(pull)}</span>,
-    team ? squad : heading !== 'agent' && (conversation.profile?.name ?? agent),
+    team ? !underTeam && squad : heading !== 'agent' && (conversation.profile?.name ?? agent),
     origin && <span className="conversation-row-origin" title={origin}>{origin}</span>,
     projects
   ]} />
@@ -339,7 +341,7 @@ function sameFamily(a: RowProps['family'], b: RowProps['family']): boolean {
   })
 }
 
-function ConversationRow({ conversation, pull, host, heading, mark, interrupted, now, current, renaming, menuOpen, pane, origin, relation, family, expanded, underAgent, orderScope, project, query, hit, teamName, canOpen, actions }: RowProps & { conversation: Conversation; pull?: PullRequestLine }) {
+function ConversationRow({ conversation, pull, host, heading, mark, interrupted, now, current, renaming, menuOpen, pane, origin, relation, family, expanded, underAgent, orderScope, project, query, hit, squad, canOpen, actions }: RowProps & { conversation: Conversation; pull?: PullRequestLine }) {
   const standing = useRowStanding(conversation)
   const meta = <span className="task-row-meta"><Mark mark={mark} interrupted={interrupted} /><ConversationMeta conversation={conversation} standing={standing} pull={pull} heading={heading} origin={origin} underAgent={underAgent} /></span>
   // A row that stands for itself carries its own project (null when it has none, as in 无项目); one
@@ -352,7 +354,6 @@ function ConversationRow({ conversation, pull, host, heading, mark, interrupted,
     <ConversationMark conversation={conversation} waiting={pull?.state === 'waiting'} />
     <span className="conversation-row-title">
       <TitleEditor title={conversation.title} label={t('ConversationList.conversationTitle')} onSave={(title) => void renameConversation(conversation.id, title)} onDone={actions.endRename} />
-      {teamName && <span className="sidebar-team-name" title={teamName}>{teamName}</span>}
     </span>
     {meta}
   </div>
@@ -372,11 +373,11 @@ function ConversationRow({ conversation, pull, host, heading, mark, interrupted,
     }}
     onContextMenu={(event) => actions.menu(conversation.id, event)}
   >
-    <ConversationMark conversation={conversation} waiting={pull?.state === 'waiting'} />
+    {squad ? <SquadMark squad={squad} /> : <ConversationMark conversation={conversation} waiting={pull?.state === 'waiting'} />}
     <span className="conversation-row-title">
-      <span className="task-row-title">{conversation.title}</span><SourceCommentBadge target={{ kind: 'conversation', id: conversation.id }} />
+      <span className="task-row-title">{squad?.name ?? conversation.title}</span><SourceCommentBadge target={{ kind: 'conversation', id: conversation.id }} />
       <PluginBadges kind="conversation" id={conversation.id} />
-      {teamName && <span className="sidebar-team-name" title={teamName}>{teamName}</span>}
+      {squad && <span className="sidebar-team-lead" title={conversation.title}>{conversation.title}</span>}
       <RowLineage relation={relation} family={family} expanded={expanded} />
     </span>
     <span className="conversation-trailing">
@@ -424,9 +425,9 @@ function DiscussionRow({ discussion, host, heading, mark, interrupted, now, curr
 
 // A task's row opens the task on its chat, where the task's own header and toolbar are; it is not
 // dragged into a split, as its chat cannot stand beside a conversation.
-function TaskRow({ task, conversation, team, pull, host, heading, mark, interrupted, now, current, renaming, menuOpen, origin, relation, family, expanded, orderScope, query, hit, canOpen, actions }: RowProps & { task: Task; conversation: Conversation; team?: TeamStatus; pull?: PullRequestLine }) {
+function TaskRow({ task, conversation, team, pull, host, heading, mark, interrupted, now, current, renaming, menuOpen, origin, relation, family, expanded, underAgent, orderScope, query, hit, canOpen, actions }: RowProps & { task: Task; conversation: Conversation; team?: TeamStatus; pull?: PullRequestLine }) {
   const standing = useRowStanding(conversation, team)
-  const meta = <span className="task-row-meta"><Mark mark={mark} interrupted={interrupted} /><TaskMeta team={team} standing={standing} pull={pull} task={task} conversation={conversation} heading={heading} origin={origin} /></span>
+  const meta = <span className="task-row-meta"><Mark mark={mark} interrupted={interrupted} /><TaskMeta team={team} standing={standing} pull={pull} task={task} conversation={conversation} heading={heading} origin={origin} underTeam={underAgent} /></span>
   if (renaming) return <div className="task-row conversation-row" data-renaming>
     <TaskMark team={team} task={task} conversation={conversation} waiting={pull?.state === 'waiting'} />
     <span className="conversation-row-title">

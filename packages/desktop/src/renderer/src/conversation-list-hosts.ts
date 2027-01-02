@@ -18,7 +18,7 @@ import type { MessageHits } from './message-hits'
 import { arrangePinnedAgents, itemAgent, type PinnedAgentEntry } from './pinned-agent-items'
 import { arrangePinnedDiscussions } from './pinned-discussion-items'
 import { pinnedAgents } from './pinned-agents'
-import type { Preferences } from './preferences'
+import type { Preferences, RowGrouping } from './preferences'
 import { placesName } from './project-names'
 import { pullRequestLine } from './pull-requests'
 import { AGENT_GROUP_ORDER_SCOPE, applySidebarOrder, orderSidebarGroups, PINNED_PROJECT_ORDER_SCOPE, TEAM_ORDER_SCOPE, unsavedGroups, type ProjectOrderScope } from './sidebar-order'
@@ -92,7 +92,7 @@ export function headerReorderLabels(headers: readonly { host: HostKey; id: strin
   return labels
 }
 
-type GroupBy = Preferences['conversationGroup']
+type GroupBy = RowGrouping
 type Kinds = Preferences['conversationKinds']
 
 export type ListState = {
@@ -200,12 +200,7 @@ export function arrangePart({ state, preferences, rows, current, hits, openTodos
   const teamTasks = new Set(teams.flatMap(({ tasks }) => tasks.map(({ id }) => id)))
   const teamRows = teamTasks.size + teamHomes.size
   const inTeams = (item: ListItem) => teamHomes.has(item.id) || teamTasks.has(item.id)
-  const free = rows.items.filter((item) => {
-    if (!itemShown(item, kinds)) return false
-    if (!state.squads || !offers.tasks || searching || item.kind !== 'task') return true
-    const run = rows.latestRuns.get(item.id)
-    return !(run?.state === 'paused' && state.squads[run.squad.id]?.archivedAt === null && isCurrentTeamRun(item.task, run))
-  })
+  const free = rows.items.filter((item) => itemShown(item, kinds))
   const priorities = activityFirst && savedSort !== 'manual' ? itemPriorities(free, openTodos) : undefined
   const groupedProfiles = groupedByProfile && offers.profiles ? Object.values(state.agentProfiles)
     .filter((profile) => profile.archivedAt === null)

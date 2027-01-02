@@ -4758,9 +4758,7 @@
     "alsoCleanTheirWorktrees": "Also clean their {count} {count, plural, one {worktree} other {worktrees}}"
   },
   "ConversationList": {
-    "view": "View",
-    "chatListView": "Chats",
-    "agentGroupsView": "Agent groups",
+    "listTitle": "Chats",
     "agentCount": "{count, plural, one {# agent} other {# agents}}",
     "reorderHeader": "Reorder {name}",
     "reorderHeaderWithContext": "{label} ({host}, {kind, select, team {Team} other {Agent Group}} {number, number})",
@@ -4785,7 +4783,7 @@
     "moveToProject": "Move",
     "moveToProjectConfirm": "Move “{value1}” to {value2}? The agent goes on in the new project from a handoff of this chat and cannot pick up its earlier session.",
     "noGrouping": "No grouping",
-    "agent": "Agent",
+    "agentTool": "Agent tool",
     "runStatus": "Run status",
     "month": "Month",
     "recentActivity": "Recent activity",
@@ -4951,7 +4949,6 @@
   },
   "ConversationTeams": {
     "noMatch": "No matching teams",
-    "noTeams": "No teams on the shown computers",
     "homeUnavailable": "Lead Home unavailable",
     "reorderWithLead": "{name} ({lead})",
     "reorderNumbered": "{name} (Team {number, number})",

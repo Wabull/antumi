@@ -21,8 +21,9 @@ import { LanguagePreference } from '../../shared/ui-languages'
 export const MIN_FILE_TREE_WIDTH = 120
 export const MAX_FILE_TREE_WIDTH = 600
 export const DEFAULT_FILE_TREE_WIDTH = 220
-export const CONVERSATION_GROUPS = ['none', 'project', 'agent', 'status', 'month', 'host'] as const
-export const CONVERSATION_VIEWS = ['list', 'agentGroups', 'teams'] as const
+// What the list is grouped by, in the order the menu offers them. profile: the user's saved agents, in
+// their groups; team: the saved teams with their work; agent: the tool a conversation runs on.
+export const CONVERSATION_GROUPS = ['project', 'profile', 'team', 'agent', 'status', 'month', 'host', 'none'] as const
 export const CONVERSATION_SORTS = ['recent', 'created', 'title', 'manual'] as const
 export const CONVERSATION_DENSITIES = ['comfortable', 'compact'] as const
 // auto: the project's own icon, else its letters; folder: the folder in its colour, as before letters.
@@ -173,7 +174,6 @@ export const Preferences = z.object({
   // How the Git page takes in a remote that rejected a push before pushing again; ask leaves it to the user.
   gitPushRejectedUpdate: z.enum(['ask', 'merge', 'rebase']).catch('ask'),
   conversationGroup: z.enum(CONVERSATION_GROUPS).catch('project'),
-  conversationView: z.enum(CONVERSATION_VIEWS).catch('list'),
   conversationSort: z.enum(CONVERSATION_SORTS).catch('recent'),
   // Off by default: on, rows whose agent is working or that wait on the user (or carry open
   // to-dos) come first in project groups and within every group, for automatic sorts only.
@@ -212,6 +212,8 @@ export const Preferences = z.object({
   helperContext: z.boolean().catch(false)
 })
 export type Preferences = z.infer<typeof Preferences>
+// What rows themselves are grouped by: agents and teams are drawn in sections of their own.
+export type RowGrouping = Exclude<Preferences['conversationGroup'], 'profile' | 'team'>
 
 // Up to 0.23.4-beta.3 the fields of host-preferences.ts were in here too, and are left as they were then.
 export const PREFERENCES_KEY = 'antumi.preferences'

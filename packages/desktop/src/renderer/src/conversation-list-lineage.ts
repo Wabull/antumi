@@ -2,9 +2,9 @@ import { archivesApart, childrenShownWhenFolded, isHelper, originCounts, type Co
 import { t } from './i18n'
 import { groupKey, itemArchived, itemFamilies, itemPinned, itemSourceKey, itemWaiting, type ItemPriorities, type ListItem } from './conversation-list-items'
 import { isListedConversation } from './search-palette'
-import type { Preferences } from './preferences'
+import type { RowGrouping } from './preferences'
 
-type GroupBy = Preferences['conversationGroup']
+type GroupBy = RowGrouping
 
 // A delegated agent's conversation, which the list holds only where it explains itself (visibleItems).
 export function delegatedMember(conversation: Conversation): boolean {

@@ -245,15 +245,6 @@ describe('Agent groups', () => {
     expect(headers(search)).toEqual([['Review 10', 1]])
     expect(manual.groups.flatMap(({ items }) => items.map(({ id }) => id))).toContain(orphan.id)
   })
-
-  it('uses a stable, bounded sample of actual members even when search hides some of them', () => {
-    const members = [profile(89, 'Bird', later.id), profile(88, 'Finch', later.id), profile(87, 'Wren', later.id)]
-    const withMembers = { ...state, agentProfiles: { ...state.agentProfiles, ...Object.fromEntries(members.map((member) => [member.id, member])) } }
-    const sample = (part: ReturnType<typeof arranged>) => part.agentGroups.find(({ id }) => id === later.id)?.avatars.map(({ name }) => name)
-    expect(sample(arranged({}, withMembers))).toEqual(['Scout', 'Wren', 'Finch'])
-    expect(sample(arranged({ query: 'Bird' }, withMembers))).toEqual(['Scout', 'Wren', 'Finch'])
-    expect(arranged().agentGroups.find(({ id }) => id === earlier.id)?.avatars.map(({ name }) => name)).toEqual(['Echo'])
-  })
 })
 
 describe('multi-host manual project order', () => {

@@ -4758,9 +4758,7 @@
     "alsoCleanTheirWorktrees": "同时清理它们的 {count} 个 worktree"
   },
   "ConversationList": {
-    "view": "视图",
-    "chatListView": "会话",
-    "agentGroupsView": "智能体分组",
+    "listTitle": "会话",
     "agentCount": "{count} 个智能体",
     "reorderHeader": "调整{name}的顺序",
     "reorderHeaderWithContext": "{label}（{host}，{kind, select, team {团队} other {智能体分组}} {number, number}）",
@@ -4785,7 +4783,7 @@
     "moveToProject": "移动",
     "moveToProjectConfirm": "把「{value1}」移到「{value2}」？Agent 会在新项目里按对话记录交接后继续，不能再接回原来的会话。",
     "noGrouping": "不分组",
-    "agent": "Agent",
+    "agentTool": "Agent 工具",
     "runStatus": "运行状态",
     "month": "月份",
     "recentActivity": "最近活动",
@@ -4951,7 +4949,6 @@
   },
   "ConversationTeams": {
     "noMatch": "没有匹配的团队",
-    "noTeams": "显示的电脑上没有团队",
     "homeUnavailable": "队长的主页会话不可用",
     "reorderWithLead": "{name}（{lead}）",
     "reorderNumbered": "{name}（团队 {number, number}）",

@@ -1,11 +1,11 @@
 import { useId, useState, type ReactNode } from 'react'
-import { conversationAsking, forChannels, type ConversationSearchHit } from '@antumi/protocol'
+import { conversationAsking, forChannels, type ConversationSearchHit, type LineageNode } from '@antumi/protocol'
 import type { HostKey } from '../../../shared/backend-location'
 import { UNGROUPED } from '../agent-groups'
 import { openAgentHome } from '../agent-home'
 import type { AgentGroupEntry, AgentGroupSection } from '../conversation-agent-groups'
 import { foldGroup, useGroupFolds } from '../conversation-group-folds'
-import { conversationItem, groupActivity, type GroupActivity } from '../conversation-list-items'
+import { conversationItem, GROUP_LIMIT, groupActivity, shownFamilies, type GroupActivity, type ListItem } from '../conversation-list-items'
 import { conversationGlyph, conversationState } from '../conversation-state'
 import type { RowMark } from '../host-marks'
 import { useHosts } from '../host-scope'
@@ -18,13 +18,13 @@ import { MascotAvatar } from './AgentAvatar'
 import { ConversationActivityBadge } from './ConversationGroupActivity'
 import { ConversationSnippet, type SidebarHeaderSort } from './ConversationListRow'
 import { Mark, spokenMark } from './HostMark'
-import { ChevronDownIcon, PlusIcon } from './icons'
+import { AgentsIcon, ChevronDownIcon, PlusIcon } from './icons'
 
 const unseenIds = (state: CoreState) => state.unseen
 const agentKey = (host: HostKey, id: string) => `${host} ${id}`
 type HostedSection = AgentGroupSection & { host: HostKey }
 
-export function ConversationAgentGroups({ sections, query, hitsOf, current, markOf, interrupted, orderFor, rows }: {
+export function ConversationAgentGroups({ sections, query, hitsOf, current, markOf, interrupted, orderFor, sortedByHand, familiesOf, familyRow }: {
   sections: readonly HostedSection[]
   query: string
   hitsOf: HostMessageHits['of']
@@ -32,7 +32,10 @@ export function ConversationAgentGroups({ sections, query, hitsOf, current, mark
   markOf: (host: HostKey) => RowMark
   interrupted: (host: HostKey) => boolean
   orderFor: SidebarHeaderSort
-  rows: (host: HostKey, entry: AgentGroupEntry) => ReactNode
+  // Ordered by hand, every row is there to be dropped beside.
+  sortedByHand: boolean
+  familiesOf: (entry: AgentGroupEntry) => LineageNode<ListItem>[]
+  familyRow: (host: HostKey, entry: AgentGroupEntry, family: LineageNode<ListItem>) => ReactNode
 }) {
   const [choices, setChoices] = useState(new Map<string, { expanded: boolean; current: string | null }>())
   const [searchFolds, setSearchFolds] = useState({ query, keys: new Set<string>() })
@@ -43,7 +46,7 @@ export function ConversationAgentGroups({ sections, query, hitsOf, current, mark
     const { host, id, label, items } = group
     const key = agentKey(host, id)
     const foldKey = `${AGENT_GROUP_ORDER_SCOPE}:${id}`
-    const groupOpen = id === UNGROUPED || Boolean(query) || !foldedIn(foldKey, [host])
+    const groupOpen = Boolean(query) || !foldedIn(foldKey, [host])
     const unseen = unseenByHost.get(host) ?? {}
     const mark = markOf(host)
     const offline = interrupted(host)
@@ -68,32 +71,26 @@ export function ConversationAgentGroups({ sections, query, hitsOf, current, mark
       }
       const trailing = <>
         <Mark host={host} mark={mark} interrupted={offline} />
-        {!expanded && <ConversationActivityBadge counts={groupActivity(entry.items, unseen)} />}
+        <ConversationActivityBadge counts={groupActivity([...(home ? [conversationItem(home)] : []), ...(expanded ? [] : entry.items)], unseen)} />
       </>
       return <AgentDisclosure key={key} host={host} entry={entry} active={home?.id === current} interrupted={offline}
         unread={Boolean(home && unseen[home.id])} hit={query && home ? hitsOf(host)?.get(home.id) : undefined} query={query}
         expanded={expanded} toggle={toggle} trailing={trailing}>
-        {expanded && entry.items.length > 0 ? <ul className="agent-group-chats">{rows(host, entry)}</ul> : null}
+        {expanded && entry.items.length > 0 ? <AgentChats families={familiesOf(entry)} current={current} all={Boolean(query) || sortedByHand} row={(family) => familyRow(host, entry, family)} /> : null}
       </AgentDisclosure>
     })
     const activity = groupOpen ? undefined : groupActivity(items.flatMap(({ home, items: chats }) => home ? [conversationItem(home), ...chats] : chats), unseen)
-    return <section key={key} className="conversation-group agent-group-section" aria-label={label}>
-      {id === UNGROUPED ? <>
-        <h3 className="conversation-group-title">
-          <span className="conversation-group-label" title={label}>{label}</span>
-          <span className="count" title={t('ConversationList.agentCount', { count: items.length })}>{items.length}</span>
-        </h3>
-        <ul>{entries}</ul>
-      </> : <AgentGroupFolder group={group} expanded={groupOpen}
-        searching={Boolean(query)} toggle={() => foldGroup(foldKey, [host], groupOpen)} order={orderFor(host, id)}
+    return <section key={key} className="conversation-group agent-group-section" data-tree="" aria-label={label}>
+      <AgentGroupFolder group={group} expanded={groupOpen}
+        searching={Boolean(query)} toggle={() => foldGroup(foldKey, [host], groupOpen)} order={id === UNGROUPED ? undefined : orderFor(host, id)}
         activity={activity} mark={mark} interrupted={offline}>
         {entries}
-      </AgentGroupFolder>}
+      </AgentGroupFolder>
     </section>
   })
 }
 
-function AgentGroupFolder({ group: { host, label, tone, avatars, items }, expanded, searching, toggle, order, activity, mark, interrupted, children }: {
+function AgentGroupFolder({ group: { host, label, tone, items }, expanded, searching, toggle, order, activity, mark, interrupted, children }: {
   group: HostedSection
   expanded: boolean
   searching: boolean
@@ -110,12 +107,10 @@ function AgentGroupFolder({ group: { host, label, tone, avatars, items }, expand
   return <>
     <h3 className="conversation-group-title agent-group-folder" data-tone={tone} {...order?.drop}>
       {order?.handle}
-      <button type="button" className="conversation-group-fold agent-group-folder-toggle" aria-expanded={expanded} aria-controls={body}
+      <button type="button" className="conversation-group-fold" aria-expanded={expanded} aria-controls={body}
         aria-labelledby={`${body}-name`} aria-describedby={`${body}-details${hasActivity ? ` ${body}-activity` : ''}`}
         disabled={searching} onClick={toggle}>
-        <span className="agent-group-avatars" aria-hidden="true">
-          {avatars.map(({ id, avatar }) => <MascotAvatar key={id} id={id} avatar={avatar} />)}
-        </span>
+        <span className="conversation-group-mark"><span className="agent-group-tile" aria-hidden="true"><AgentsIcon /></span></span>
         <span className="conversation-group-label" id={`${body}-name`} title={label}>{label}</span>
         <Mark host={host} mark={mark} interrupted={interrupted} />
         <span className="count" aria-hidden="true" title={count}>{items.length}</span>
@@ -126,6 +121,21 @@ function AgentGroupFolder({ group: { host, label, tone, avatars, items }, expand
     <span id={`${body}-details`} className="visually-hidden">{count}{spokenMark(host, mark, interrupted)}</span>
     <ul id={body} hidden={!expanded}>{children}</ul>
   </>
+}
+
+// An agent's conversations, cut short as a project's are.
+function AgentChats({ families, current, all, row }: { families: LineageNode<ListItem>[]; current: string | null; all: boolean; row: (family: LineageNode<ListItem>) => ReactNode }) {
+  const [limit, setLimit] = useState(GROUP_LIMIT)
+  const shown = all ? families : shownFamilies(families, current, limit)
+  const hidden = families.length - shown.length
+  return <ul className="agent-group-chats">
+    {shown.map(row)}
+    {!all && families.length > GROUP_LIMIT && <li className="conversation-group-more-row">
+      <button type="button" className="conversation-group-more" aria-expanded={hidden === 0} onClick={() => setLimit(hidden > 0 ? families.length : GROUP_LIMIT)}>
+        {hidden > 0 ? t('ConversationList.showMore', { hidden }) : t('ConversationList.showLess')}<ChevronDownIcon />
+      </button>
+    </li>}
+  </ul>
 }
 
 function AgentDisclosure({ host, entry: { profile, home, homeSupported, items }, active, interrupted, unread, hit, query, expanded, toggle, trailing, children }: {
@@ -160,9 +170,7 @@ function AgentDisclosure({ host, entry: { profile, home, homeSupported, items },
         onClick={() => void openAgentHome(host, profile.id, hit ? { hit, query } : undefined)}>
         <span className="agent-status-mark" data-glyph={glyph} id={`${disclosure}-status`} role={home ? 'img' : undefined} aria-label={statusLabel || undefined}
           title={state?.detail ?? (statusLabel || undefined)}>
-          <MascotAvatar id={profile.id} avatar={profile.avatar} />
-          {glyph !== 'idle' && <span className="agent-status-ring" aria-hidden="true" />}
-          {unread && glyph !== 'unseen' && <span className="agent-group-home-unread" aria-hidden="true" />}
+          <MascotAvatar id={profile.id} avatar={profile.avatar} image={profile.avatarImage} />
         </span>
         <span className="task-row-title">{profile.name}</span>
         <span className="agent-group-agent-trailing">

@@ -119,13 +119,13 @@ describe('Teams sidebar', () => {
     expect(project('Run contents')).toEqual([])
   })
 
-  it('includes acceptance waits and excludes paused, terminal and Redo history', () => {
+  it('includes acceptance waits and paused work, and excludes terminal and Redo history', () => {
     const reviewed = { ...survey, status: 'review' as const }
     const historical = { ...surveyRun, state: 'review' as const }
     const withTask = (task: Task) => ({ ...state, tasks: byId(task, secondTask) })
     const withRun = (run: SquadRun) => new Map([[survey.id, run], [secondTask.id, secondRun]])
     expect(surveyTree(project('', withTask(reviewed), withRun(historical)))?.assignments).toEqual([])
-    expect(surveyTree(project('', state, withRun({ ...surveyRun, state: 'paused' })))).toBeUndefined()
+    expect(surveyTree(project('', state, withRun({ ...surveyRun, state: 'paused' })))?.assignments).toEqual([])
     expect(surveyTree(project('', state, withRun({ ...surveyRun, state: 'cancelled' })))).toBeUndefined()
     expect(surveyTree(project('', withTask(rebased)))).toBeUndefined()
     expect(surveyTree(project('', withTask(rebased), withRun(run(203, rebased, [queued], true))))?.assignments)
@@ -203,8 +203,10 @@ describe('Teams sidebar', () => {
     expect(found.teams.flatMap(({ tasks }) => tasks.map(({ id }) => id))).toEqual([survey.id])
     expect(found.groups.flatMap(({ items }) => items.map(({ id }) => id))).toEqual([free.id])
     const paused = { ...list, squadRuns: byId<SquadRun>({ ...surveyRun, state: 'paused' }, secondRun) }
-    expect(arrange('all', '', null, paused).groups.flatMap(({ items }) => items.map(({ id }) => id))).not.toContain(survey.id)
-    expect(arrange('all', 'invoice number', hits, paused).groups.flatMap(({ items }) => items.map(({ id }) => id))).toContain(survey.id)
+    for (const part of [arrange('all', '', null, paused), arrange('all', 'invoice number', hits, paused)]) {
+      expect(part.teams.flatMap(({ tasks }) => tasks.map(({ id }) => id))).toContain(survey.id)
+      expect(part.groups.flatMap(({ items }) => items.map(({ id }) => id))).not.toContain(survey.id)
+    }
   })
 
   it('applies the Manual Team header order independently of group order and row ownership', () => {
@@ -269,7 +271,7 @@ describe('status on Teams task rows', () => {
       connection: 'connected', attentionSummaryMode: 'complete', attentionSummaryLoading: false,
       squadRuns: byId(runningRun), teamSidebarRuns: byId(runningRun) })
     useWindow.setState({ section: 'tasks', selectedId: survey.id })
-    usePreferences.setState({ conversationView: 'teams', conversationGroup: 'none' })
+    usePreferences.setState({ conversationGroup: 'team' })
     const rowStatus = () => {
       const [row] = elements(node, (element) => element.getAttribute('data-task-id') === survey.id)
       if (!row) throw new Error('Missing native task row')
@@ -283,12 +285,12 @@ describe('status on Teams task rows', () => {
       expect(rowStatus()).toEqual({ status: 'Team working', glyph: 'running' })
       expect(elements(node, (element) => element.nodeName === 'BUTTON' && element.getAttribute('data-conversation-id') === main.id
         && element.getAttribute('class') === 'sidebar-team-assignment')).toHaveLength(0)
-      for (const conversationView of ['list', 'agentGroups'] as const) {
-        act(() => usePreferences.setState({ conversationView }))
+      for (const conversationGroup of ['none', 'profile'] as const) {
+        act(() => usePreferences.setState({ conversationGroup }))
         expect(rowStatus()).toEqual({ status: 'Needs approval', glyph: 'awaiting' })
       }
       act(() => {
-        usePreferences.setState({ conversationView: 'teams' })
+        usePreferences.setState({ conversationGroup: 'team' })
         core.setState({ conversations: byId(home, leadChat, main) })
       })
       expect(rowStatus()).toEqual({ status: 'Needs approval', glyph: 'awaiting' })
@@ -299,6 +301,27 @@ describe('status on Teams task rows', () => {
       removeHost(HERE)
       usePreferences.setState(usePreferences.getInitialState(), true)
       useWindow.setState(useWindow.getInitialState(), true)
+    }
+  })
+})
+
+describe('grouping by team', () => {
+  it('groups by project where no team is saved', () => {
+    const core = registerHost(HERE)
+    const { node, element } = container()
+    const root = createRoot(element)
+    usePreferences.setState({ conversationGroup: 'team' })
+    const teams = () => elements(node, (element) => element.getAttribute('class') === 'sidebar-teams').length
+    try {
+      core.setState({ ...state, squads: {}, connection: 'connected', attentionSummaryMode: 'complete', attentionSummaryLoading: false })
+      act(() => root.render(createElement(ConversationList)))
+      expect(teams()).toBe(0)
+      act(() => core.setState({ squads: byId(idle) }))
+      expect(teams()).toBe(1)
+    } finally {
+      act(() => root.unmount())
+      removeHost(HERE)
+      usePreferences.setState(usePreferences.getInitialState(), true)
     }
   })
 })
