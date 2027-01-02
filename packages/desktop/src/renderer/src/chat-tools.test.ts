@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { diffCounts, runHeadline, runSummary, subagentBrief, workedFor, formatTokens, elapsedText, thoughtFor, commandKeyword, toolLabel, toolIconKind, toolInputLanguage, toolDisplayStatus, commandExitCode, toolRunStatus } from './chat-tools'
+import { diffCounts, remoteLine, runHeadline, runSummary, subagentBrief, workedFor, formatTokens, elapsedText, thoughtFor, commandKeyword, toolLabel, toolIconKind, toolInputLanguage, toolDisplayStatus, commandExitCode, toolRunStatus } from './chat-tools'
 import type { ChatItem } from '@antumi/protocol'
 
 type ToolExecution = Pick<Extract<ChatItem, { kind: 'tool' }>, 'name' | 'status' | 'execution'>
@@ -136,6 +136,38 @@ describe('runHeadline', () => {
     expect(runHeadline([call('done', 'List files'), call('running', 'Read the config')])).toEqual({ text: 'Read the config', described: true })
     expect(runHeadline([call('done', 'List files'), call('done', 'Read the config')])).toEqual({ text: '运行 2 个命令', described: false })
     expect(runHeadline([call('done'), call('running')])).toEqual({ text: '运行 2 个命令', described: false })
+  })
+
+  it('counts what ran on a server apart, and leaves one under way to be shown by its command', () => {
+    const remote = { ...call('running', 'Restart the service'), title: 'ssh web "systemctl restart app"', input: null }
+    expect(runHeadline([call('done', 'List files'), remote])).toEqual({ text: '运行 1 个命令，在服务器上运行 1 个命令', described: false })
+  })
+})
+
+describe('remoteLine', () => {
+  const bash = (input: string) => remoteLine({ name: 'Bash', input })
+
+  it('finds a command on another machine wherever it stands in the line', () => {
+    for (const command of [
+      'ssh web "cd /srv && ls"', 'pnpm build && scp -r dist web:/srv', 'FOO=1 sudo ssh web uptime', 'timeout 30 ssh -o BatchMode=yes web uptime',
+      'for h in a b; do ssh $h uptime; done', 'out=$(ssh web date)', '/usr/bin/ssh web', 'ssh.exe web', 'sshpass -e ssh web', 'tar c . | ssh web "tar x"',
+      'rsync -av dist/ web:/srv', 'rsync -av rsync://web/files .'
+    ]) expect(bash(command), command).toBe(command)
+  })
+
+  it('leaves what only names one, or stays on this machine', () => {
+    for (const command of ['grep ssh README.md', 'echo "a; ssh web"', 'git push', 'ssh-keygen -t ed25519', 'cat ~/.ssh/config', 'rsync -a src/ dist/', 'rsync -a C:\\src D:\\dist', '# ssh web', '']) {
+      expect(bash(command), command).toBeNull()
+    }
+  })
+
+  it('shows the line of a script that does it', () => {
+    expect(bash('set -e\npnpm build\n  ssh web <<EOF\nuptime\nEOF')).toBe('ssh web <<EOF')
+  })
+
+  it('reads only calls that run a command', () => {
+    expect(remoteLine({ name: 'mcp__antumi__terminal_run', title: 'ssh web "tail -f log"', input: '{"command":"…"}' })).toBe('ssh web "tail -f log"')
+    expect(remoteLine({ name: 'Read', title: 'ssh web', input: null })).toBeNull()
   })
 })
 

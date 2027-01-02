@@ -2083,6 +2083,7 @@
     "readFiles": "Leu {count} {count, plural, one {arquivo} other {arquivos}}",
     "searchedTimes": "Pesquisou {count} {count, plural, one {vez} other {vezes}}",
     "ranCommands": "Executou {count} {count, plural, one {comando} other {comandos}}",
+    "ranCommandsOnServer": "Executou {count} {count, plural, one {comando} other {comandos}} em um servidor",
     "readPages": "Leu {count} {count, plural, one {página} other {páginas}}",
     "usedBrowserTimes": "Usou o navegador {count} {count, plural, one {vez} other {vezes}}",
     "times": "{value1} {count} {count, plural, one {vez} other {vezes}}",

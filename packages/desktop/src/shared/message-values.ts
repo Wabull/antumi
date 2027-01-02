@@ -1976,6 +1976,7 @@ export interface MessageValues {
   "chatTools.readFiles": { count: number | string }
   "chatTools.searchedTimes": { count: number | string }
   "chatTools.ranCommands": { count: number | string }
+  "chatTools.ranCommandsOnServer": { count: number | string }
   "chatTools.readPages": { count: number | string }
   "chatTools.usedBrowserTimes": { count: number | string }
   "chatTools.times": { value1: unknown; count: number | string }

@@ -5,7 +5,7 @@ import { ChatFindExpansion, useDisclosure } from '../chat-disclosure'
 import { itemKey } from '../chat-state'
 import { useCore } from '../core-store'
 import { showTerminal } from '../window-store'
-import { commandExitCode, diffCounts, elapsedText, runHeadline, toolDisplayStatus, toolLabel, toolRunStatus, toolTitle } from '../chat-tools'
+import { commandExitCode, diffCounts, elapsedText, remoteLine, runHeadline, toolDisplayStatus, toolLabel, toolRunStatus, toolTitle } from '../chat-tools'
 import { DiffLines } from './DiffLines'
 import { ChatToolIcon } from './ChatToolIcon'
 import { ChatToolInput } from './ChatToolInput'
@@ -164,7 +164,8 @@ function ToolLine({ tool }: { tool: ToolItem }) {
   const details = Boolean(tool.input || tool.output || (code !== null && code !== 0))
   const status = toolDisplayStatus(tool)
   const agents = useCore((state) => state.agentProfiles)
-  const title = toolTitle(tool, Object.values(agents))
+  const remote = remoteLine(tool)
+  const title = remote ?? toolTitle(tool, Object.values(agents))
   // The agent a caller left an entry with, by the name the user gave it.
   const noteProfile = memoryNoteProfile(tool)
   const notedFor = useCore((state) => (noteProfile ? state.agentProfiles[noteProfile]?.name ?? null : null))
@@ -184,14 +185,14 @@ function ToolLine({ tool }: { tool: ToolItem }) {
         onClick={() => setOpen(!open)}
       >
         <ChatToolIcon name={tool.name} display={tool.display} status={status} />
-        {tool.description ? (
+        {tool.description && remote === null ? (
           // What the agent said the call does; the command itself is a hover, or a click, away.
           <span className="chat-tool-description" title={tool.title}>{tool.description}</span>
         ) : (
           <>
             <span className="chat-tool-name">{memoryRowLabel(tool, status, { agent: notedFor, standing: held?.standing }) ?? toolLabel(tool.name, tool.display, status)}</span>
             {/* A memory's words are prose, not a command or a path. */}
-            <span className={isMemoryTool(tool.name) ? 'chat-tool-title' : 'chat-tool-title mono'} data-file-path={fileReference(title)?.path} title={title}>{shorten(title)}</span>
+            <span className={isMemoryTool(tool.name) ? 'chat-tool-title' : 'chat-tool-title mono'} data-file-path={fileReference(title)?.path} title={remote !== null && tool.description ? `${tool.description}\n${title}` : title}>{shorten(title)}</span>
           </>
         )}
         {details && <span className="chat-tool-chevron" aria-hidden="true"><ChevronRightIcon /></span>}
@@ -224,7 +225,7 @@ export function ChatToolRun({ tools, summary }: { tools: readonly ToolItem[]; su
   const shorten = useContext(ChatPaths)
   const running = tools.find((tool) => tool.status === 'running')
   const agents = useCore((state) => state.agentProfiles)
-  const runningTitle = running ? toolTitle(running, Object.values(agents)) : ''
+  const runningTitle = running ? remoteLine(running) ?? toolTitle(running, Object.values(agents)) : ''
   const finished = useJustFinished(Boolean(running))
   // A turn's many memory calls as one row (gatherMemory): what they came to, by what core answered
   // each and how the ones it held stand now, with how many still wait for the user.

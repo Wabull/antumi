@@ -36,6 +36,22 @@ const tool = (id: string, changes: Partial<ToolItem> = {}): ToolItem => ({
 })
 const run = (tools: ToolItem[]) => renderToStaticMarkup(createElement(ChatToolRun, { tools }))
 
+describe('a command on a server', () => {
+  const claude = (title: string) => tool('sh', { name: 'Bash', title, input: title, description: 'Restart the app', status: 'done', execution: undefined })
+
+  it('shows the command itself, and what the agent said of it on hover', () => {
+    const html = run([claude('ssh web systemctl')])
+    expect(html).toContain('>ssh web systemctl</span>')
+    expect(html).toContain('title="Restart the app\nssh web systemctl"')
+  })
+
+  it('leaves one on this computer to the agent\'s words', () => {
+    const html = run([claude('systemctl restart app')])
+    expect(html).toContain('>Restart the app</span>')
+    expect(html).not.toContain('>systemctl')
+  })
+})
+
 describe('Antumi MCP cards', () => {
   it('shows readable action and resolved object in both card paths, preserving raw details', () => {
     const item = tool('mcp', { name: 'mcp__antumi__antumi_agent_profile_update', title: 'profile-id',

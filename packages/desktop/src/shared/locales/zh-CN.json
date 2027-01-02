@@ -2083,6 +2083,7 @@
     "readFiles": "读取 {count} 个文件",
     "searchedTimes": "搜索 {count} 次",
     "ranCommands": "运行 {count} 个命令",
+    "ranCommandsOnServer": "在服务器上运行 {count} 个命令",
     "readPages": "读取 {count} 个网页",
     "usedBrowserTimes": "浏览器操作 {count} 次",
     "times": "{value1} {count} 次",

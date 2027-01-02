@@ -2083,6 +2083,7 @@
     "readFiles": "Read {count} {count, plural, one {file} other {files}}",
     "searchedTimes": "Searched {count} {count, plural, one {time} other {times}}",
     "ranCommands": "Ran {count} {count, plural, one {command} other {commands}}",
+    "ranCommandsOnServer": "Ran {count} {count, plural, one {command} other {commands}} on a server",
     "readPages": "Read {count} {count, plural, one {page} other {pages}}",
     "usedBrowserTimes": "Used browser {count} {count, plural, one {time} other {times}}",
     "times": "{value1} {count} {count, plural, one {time} other {times}}",

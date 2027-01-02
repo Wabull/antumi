@@ -65,6 +65,38 @@ export function commandKeyword(command: string): string {
   return words[0] ?? command
 }
 
+// Programs that act on another machine.
+const REMOTE_PROGRAMS = new Set(['ssh', 'scp', 'sftp', 'rsync', 'mosh', 'sshpass'])
+// What may stand before the program in a loop, a condition or under a time limit: do ssh, timeout 30 ssh.
+const SHELL_LEAD = new Set(['do', 'then', 'else', 'if', 'while', 'until', '!', '{', 'timeout'])
+const DURATION = /^\d+(?:\.\d+)?[smhd]?$/
+// What rsync takes for another machine: host:path, host::module or rsync://. Not C:\path.
+const RSYNC_REMOTE = /^(?:rsync:\/\/|[^\s/:-][^\s/:]+:)/
+
+// The commands of a line, each as its words, quotes dropped. Split only outside quotes: what is inside
+// them is an argument, as the script handed to ssh is.
+function commandSegments(line: string): string[][] {
+  const segments: string[][] = [[]]
+  for (const [, operator, word] of line.matchAll(/([;&|()]+)|((?:"(?:\\.|[^"\\])*"|'[^']*'|\\.|[^\s;&|()])+)/g)) {
+    if (operator) segments.push([])
+    else if (word) segments.at(-1)?.push(word.replace(/["']/g, ''))
+  }
+  return segments
+}
+
+function runsRemotely(words: readonly string[]): boolean {
+  const at = words.findIndex((word) => !/^[A-Za-z_]\w*=/.test(word) && !word.startsWith('-') && !SHELL_NOISE.has(word) && !SHELL_LEAD.has(word) && !DURATION.test(word))
+  const program = words[at]?.split(/[\\/]/).pop()?.replace(/\.exe$/i, '')
+  if (!program || !REMOTE_PROGRAMS.has(program)) return false
+  return program !== 'rsync' || words.slice(at + 1).some((word) => RSYNC_REMOTE.test(word))
+}
+
+// The first line of a command that acts on another machine, which a row shows as it is whatever the
+// agent said of it; null when none does.
+export function remoteCommandLine(command: string): string | null {
+  return command.split('\n').find((line) => commandSegments(line).some(runsRemotely))?.trim() ?? null
+}
+
 // A call that hands work to a subagent of its own: Claude's Task (Agent in newer versions), or a
 // Codex spawn.
 export function isSubagent(name: string): boolean {

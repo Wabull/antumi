@@ -1,5 +1,5 @@
 import { localized, t } from './i18n'
-import { BROWSER_HOST_TOOL, browserToolKind, isBrowserBookmarksTool, CODEX_IMAGE_GENERATION, historyToolKind, isCommandTool, isPreviewTool, isTerminalRunTool, mcpToolParts, terminalToolKind, todoToolKind, type TodoToolKind, type BrowserToolKind, type ChatItem, type ChatToolStatus, type TerminalToolKind } from '@antumi/protocol'
+import { BROWSER_HOST_TOOL, browserToolKind, isBrowserBookmarksTool, CODEX_IMAGE_GENERATION, historyToolKind, isCommandTool, isPreviewTool, isTerminalRunTool, mcpToolParts, remoteCommandLine, terminalToolKind, todoToolKind, type TodoToolKind, type BrowserToolKind, type ChatItem, type ChatToolStatus, type TerminalToolKind } from '@antumi/protocol'
 import { browserOperation } from './browser-activity'
 import { antumiToolPresentation, antumiToolTitle, type SavedAgents } from './antumi-tool-presentation'
 import { isMemoryTool, memoryToolLabel, memoryToolTitle } from './memory-tool-presentation'
@@ -102,6 +102,14 @@ export function toolTitle(tool: Pick<ToolItem, 'name' | 'title' | 'input' | 'out
   return antumiToolTitle(tool, agents) ?? memoryToolTitle(tool) ?? tool.title
 }
 
+// The command a call runs on another machine, as it is: what was done to a server is the user's to see,
+// so a row shows it over what the agent said of it. Null for any other call.
+export function remoteLine(tool: { name: string; title?: string; input?: string | null }): string | null {
+  // An agent's terminal takes its command as JSON, which the title spells out.
+  if (terminalToolKind(tool.name) === 'run') return remoteCommandLine(tool.title ?? '')
+  return isCommandTool(tool.name) ? remoteCommandLine(tool.input ?? tool.title ?? '') : null
+}
+
 export type ToolIconKind = 'read' | 'edit' | 'terminal' | 'search' | 'browser' | 'browser-control' | 'image' | 'agent' | 'list' | 'memory' | 'tool'
 
 const TOOL_ICONS: Record<string, ToolIconKind> = {
@@ -155,10 +163,14 @@ const TOOL_KIND: Record<string, { kind: string; say: (count: number) => string }
 // A burst of clicks, typing and waiting reads as one thing done in the browser.
 const BROWSER_RUN = { kind: 'browser', say: (count: number) => t('chatTools.usedBrowserTimes', { count: count }) }
 
-export function runSummary(tools: readonly Pick<ToolItem, 'name' | 'display'>[]): string {
+const REMOTE_RUN = { kind: 'remote', say: (count: number) => t('chatTools.ranCommandsOnServer', { count: count }) }
+
+type SummedTool = Pick<ToolItem, 'name' | 'display'> & Partial<Pick<ToolItem, 'title' | 'input'>>
+
+export function runSummary(tools: readonly SummedTool[]): string {
   const counts = new Map<string, { count: number; say: (count: number) => string }>()
   for (const tool of tools) {
-    const known = TOOL_KIND[tool.name] ?? (browserOperation(tool.name, tool.display) !== null ? BROWSER_RUN : undefined)
+    const known = remoteLine(tool) !== null ? REMOTE_RUN : TOOL_KIND[tool.name] ?? (browserOperation(tool.name, tool.display) !== null ? BROWSER_RUN : undefined)
     const kind = known?.kind ?? `tool:${tool.name}`
     const say = known?.say ?? ((count: number) => t('chatTools.times', { value1: toolLabel(tool.name, tool.display), count: count }))
     const current = counts.get(kind)
@@ -168,9 +180,10 @@ export function runSummary(tools: readonly Pick<ToolItem, 'name' | 'display'>[])
 }
 
 // While a run goes it reads as the call under way, when that call says what it does in words;
-// otherwise, and once it is done, as the count of what it did.
-export function runHeadline(tools: readonly Pick<ToolItem, 'name' | 'status' | 'description'>[]): { text: string; described: boolean } {
-  const described = tools.find((tool) => tool.status === 'running')?.description
+// otherwise, and once it is done, as the count of what it did. One on a server is shown by its command.
+export function runHeadline(tools: readonly (SummedTool & Pick<ToolItem, 'status' | 'description'>)[]): { text: string; described: boolean } {
+  const running = tools.find((tool) => tool.status === 'running')
+  const described = running && remoteLine(running) === null ? running.description : null
   return described ? { text: described, described: true } : { text: runSummary(tools), described: false }
 }
 
