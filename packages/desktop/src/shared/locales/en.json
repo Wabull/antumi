@@ -4758,6 +4758,17 @@
     "alsoCleanTheirWorktrees": "Also clean their {count} {count, plural, one {worktree} other {worktrees}}"
   },
   "ConversationList": {
+    "view": "View",
+    "chatListView": "Chats",
+    "agentGroupsView": "Agent groups",
+    "agentCount": "{count, plural, one {# agent} other {# agents}}",
+    "reorderHeader": "Reorder {name}",
+    "reorderHeaderWithContext": "{label} ({host}, {kind, select, team {Team} other {Agent Group}} {number, number})",
+    "openAgentHome": "Open Home for {name}",
+    "agentSideChats": "Side chats for {name}",
+    "agentChatCount": "{count, plural, one {# side chat} other {# side chats}}",
+    "startSideChat": "Start a side chat",
+    "agentChatsEmpty": "No chats to show",
     "teamApproval": "Needs approval",
     "teamReply": "Needs reply",
     "teamInput": "Needs input",
@@ -4806,7 +4817,6 @@
     "showArchived": "Show archived ({archived})",
     "conversationTitle": "Conversation title",
     "inPane": "In pane {value1}",
-    "conversations": "Chats",
     "searchConversations": "Search chats",
     "groupAndSort": "Group and sort",
     "newConversation": "New chat",
@@ -4938,6 +4948,16 @@
     "noUncommittedChanges": "No uncommitted changes",
     "youShareTheProjectDirectoryUncommittedChangesMay": "You share the project directory. Uncommitted changes may include your own work.",
     "conversationInspector": "Conversation inspector"
+  },
+  "ConversationTeams": {
+    "noMatch": "No matching teams",
+    "noTeams": "No teams on the shown computers",
+    "homeUnavailable": "Lead Home unavailable",
+    "reorderWithLead": "{name} ({lead})",
+    "reorderNumbered": "{name} (Team {number, number})",
+    "workToggle": "Work for {name}",
+    "noChat": "No linked chat",
+    "otherChats": "Other chats"
   },
   "ConversationPeek": {
     "details": "Conversation details",

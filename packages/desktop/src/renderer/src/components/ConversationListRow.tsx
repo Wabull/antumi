@@ -1,4 +1,4 @@
-import { memo, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { memo, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { shallow } from 'zustand/shallow'
 import { checkArchiveDiscussion, checkMoveConversationProject, sourceLabel, type Conversation, type ConversationSearchHit, type Discussion, type LineageNode, type OriginKind, type Task } from '@antumi/protocol'
 import type { HostKey } from '../../../shared/backend-location'
@@ -55,6 +55,8 @@ export type RowActions = {
 // the conversation in front (`split`), or to another project.
 export type SortableRow = { host: HostKey; id: string; scope?: string; split?: boolean; projectMove?: ProjectDragSource; orderId?: string }
 
+export type SidebarHeaderSort = (host: HostKey, id: string) => { handle: ReactNode; drop: HTMLAttributes<HTMLElement> } | undefined
+
 export function sortableProps(row: SortableRow, actions: Pick<RowActions, 'moveByKey' | 'dragStart' | 'dragEnd'>) {
   const { id, scope, split = false, projectMove } = row
   const draggable = Boolean(scope) || split || Boolean(projectMove)
@@ -98,6 +100,8 @@ export type RowProps = {
   project?: string | null
   query: string
   hit?: ConversationSearchHit
+  teamName?: string
+  canOpen?: () => boolean
   actions: RowActions
 }
 
@@ -128,10 +132,10 @@ function Age({ at, now, children }: { at: number; now: number; children?: ReactN
   return <span className="conversation-age" title={new Date(at).toLocaleString(getLanguage())}>{children}{shortTimeAgo(at, now)}</span>
 }
 
-function Highlighted({ text, query }: { text: string; query: string }) {
+export function ConversationSnippet({ id, text, query }: { id?: string; text: string; query: string }) {
   const at = text.toLowerCase().indexOf(query.toLowerCase())
-  if (at < 0) return <>{text}</>
-  return <>{text.slice(0, at)}<mark>{text.slice(at, at + query.length)}</mark>{text.slice(at + query.length)}</>
+  return <span id={id} className="conversation-snippet">{at < 0 ? text :
+    <>{text.slice(0, at)}<mark>{text.slice(at, at + query.length)}</mark>{text.slice(at + query.length)}</>}</span>
 }
 
 // Under a project's heading, the primary project goes without saying: only the others it reaches.
@@ -349,7 +353,7 @@ function sameFamily(a: RowProps['family'], b: RowProps['family']): boolean {
   })
 }
 
-function ConversationRow({ conversation, pull, host, heading, mark, interrupted, now, current, renaming, menuOpen, pane, origin, relation, family, expanded, underAgent, orderScope, project, query, hit, actions }: RowProps & { conversation: Conversation; pull?: PullRequestLine }) {
+function ConversationRow({ conversation, pull, host, heading, mark, interrupted, now, current, renaming, menuOpen, pane, origin, relation, family, expanded, underAgent, orderScope, project, query, hit, teamName, canOpen, actions }: RowProps & { conversation: Conversation; pull?: PullRequestLine }) {
   const meta = <span className="task-row-meta" data-source={Boolean(conversation.source || conversation.channel) || undefined}><Mark mark={mark} interrupted={interrupted} /><ConversationMeta conversation={conversation} pull={pull} heading={heading} origin={origin} /></span>
   // A row that stands for itself carries its own project (null when it has none, as in 无项目); one
   // listed under a pinned agent belongs to that agent, and a task's or a group chat's chat has its
@@ -362,6 +366,7 @@ function ConversationRow({ conversation, pull, host, heading, mark, interrupted,
     <span className="conversation-row-title">
       {!underAgent && <ConversationIdentity profile={conversation.profile} />}
       <TitleEditor title={conversation.title} label={t('ConversationList.conversationTitle')} onSave={(title) => void renameConversation(conversation.id, title)} onDone={actions.endRename} />
+      {teamName && <span className="sidebar-team-name" title={teamName}>{teamName}</span>}
     </span>
     {meta}
   </div>
@@ -375,6 +380,7 @@ function ConversationRow({ conversation, pull, host, heading, mark, interrupted,
     {...actions.peek(conversation.id)}
     {...sortableProps({ host, id: conversation.id, scope: orderScope, split: canSplit(conversation), projectMove }, actions)}
     onClick={(event) => {
+      if (canOpen && !canOpen()) return
       if (hit) requestChatFind(conversation.id, query, hit.message)
       actions.open(conversation, event)
     }}
@@ -385,6 +391,7 @@ function ConversationRow({ conversation, pull, host, heading, mark, interrupted,
       {!underAgent && <ConversationIdentity profile={conversation.profile} />}
       <span className="task-row-title">{conversation.title}</span><SourceCommentBadge target={{ kind: 'conversation', id: conversation.id }} />
       <PluginBadges kind="conversation" id={conversation.id} />
+      {teamName && <span className="sidebar-team-name" title={teamName}>{teamName}</span>}
       <RowLineage relation={relation} family={family} expanded={expanded} />
     </span>
     <span className="conversation-trailing">
@@ -398,7 +405,7 @@ function ConversationRow({ conversation, pull, host, heading, mark, interrupted,
       {conversation.context && <ContextUsage context={conversation.context} showTokens shape="meter" />}
     </span>
     {meta}
-    {hit?.snippet && <span className="conversation-snippet"><Highlighted text={hit.snippet} query={query} /></span>}
+    {hit?.snippet && <ConversationSnippet text={hit.snippet} query={query} />}
   </button>
 }
 
@@ -431,7 +438,7 @@ function DiscussionRow({ discussion, host, heading, mark, interrupted, now, curr
 
 // A task's row opens the task on its chat, where the task's own header and toolbar are; it is not
 // dragged into a split, as its chat cannot stand beside a conversation.
-function TaskRow({ task, conversation, team, pull, host, heading, mark, interrupted, now, current, renaming, menuOpen, origin, relation, family, expanded, orderScope, query, hit, actions }: RowProps & { task: Task; conversation: Conversation; team?: TeamStatus; pull?: PullRequestLine }) {
+function TaskRow({ task, conversation, team, pull, host, heading, mark, interrupted, now, current, renaming, menuOpen, origin, relation, family, expanded, orderScope, query, hit, canOpen, actions }: RowProps & { task: Task; conversation: Conversation; team?: TeamStatus; pull?: PullRequestLine }) {
   const meta = <span className="task-row-meta"><Mark mark={mark} interrupted={interrupted} /><TaskMeta team={team} pull={pull} task={task} conversation={conversation} heading={heading} origin={origin} /></span>
   if (renaming) return <div className="task-row conversation-row" data-renaming>
     <TaskMark team={team} task={task} conversation={conversation} waiting={pull?.state === 'waiting'} />
@@ -450,6 +457,7 @@ function TaskRow({ task, conversation, team, pull, host, heading, mark, interrup
     {...actions.peek(task.id)}
     {...sortableProps({ host, id: task.id, scope: orderScope }, actions)}
     onClick={() => {
+      if (canOpen && !canOpen()) return
       if (hit) requestChatFind(conversation.id, query, hit.message)
       selectTask(task.id, 'chat')
     }}
@@ -466,6 +474,6 @@ function TaskRow({ task, conversation, team, pull, host, heading, mark, interrup
       {conversation.context && <ContextUsage context={conversation.context} showTokens shape="meter" />}
     </span>
     {meta}
-    {hit?.snippet && <span className="conversation-snippet"><Highlighted text={hit.snippet} query={query} /></span>}
+    {hit?.snippet && <ConversationSnippet text={hit.snippet} query={query} />}
   </button>
 }

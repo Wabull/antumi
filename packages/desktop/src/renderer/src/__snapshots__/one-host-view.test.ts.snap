@@ -35,7 +35,7 @@ exports[`a window on one host > draws the sidebar as before 1`] = `
 <span class="sidebar-section-icon">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 </span>
-<span>Chats</span>
+<span class="conversation-list-view-title">Chats</span>
 <span class="count">15</span>
 </h2>
 <button type="button" class="icon-button sidebar-tool sidebar-search-toggle" aria-label="Search chats" aria-pressed="false" data-tooltip="Search chats">
@@ -417,7 +417,7 @@ exports[`a window on one host > lists conversations by none as before 1`] = `
 <span class="sidebar-section-icon">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 </span>
-<span>Chats</span>
+<span class="conversation-list-view-title">Chats</span>
 <span class="count">16</span>
 </h2>
 <button type="button" class="icon-button sidebar-tool sidebar-search-toggle" aria-label="Search chats" aria-pressed="false" data-tooltip="Search chats">
@@ -845,7 +845,7 @@ exports[`a window on one host > lists conversations by project as before 1`] = `
 <span class="sidebar-section-icon">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 </span>
-<span>Chats</span>
+<span class="conversation-list-view-title">Chats</span>
 <span class="count">15</span>
 </h2>
 <button type="button" class="icon-button sidebar-tool sidebar-search-toggle" aria-label="Search chats" aria-pressed="false" data-tooltip="Search chats">
@@ -1223,7 +1223,7 @@ exports[`a window on one host > lists them in the order set by hand, with archiv
 <span class="sidebar-section-icon">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 </span>
-<span>Chats</span>
+<span class="conversation-list-view-title">Chats</span>
 <span class="count">15</span>
 </h2>
 <button type="button" class="icon-button sidebar-tool sidebar-search-toggle" aria-label="Search chats" aria-pressed="false" data-tooltip="Search chats">
