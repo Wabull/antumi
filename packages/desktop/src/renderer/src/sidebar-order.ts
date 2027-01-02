@@ -4,10 +4,10 @@ import type { HostKey } from '../../shared/backend-location'
 import type { ItemGroup } from './conversation-list-items'
 import type { HostPreferences } from './host-preferences'
 import type { ProjectPlace } from './merged-projects'
-import type { Preferences } from './preferences'
+import type { Preferences, RowGrouping } from './preferences'
 
 type SidebarOrder = HostPreferences['conversationSidebarOrder']
-type GroupBy = Preferences['conversationGroup']
+type GroupBy = RowGrouping
 type SidebarGroup = Pick<ItemGroup, 'key' | 'agent' | 'discussions' | 'rank' | 'project'>
 type Unsaved = 'first' | 'last'
 type Edge = 'before' | 'after'
@@ -18,6 +18,8 @@ type Edge = 'before' | 'after'
 export const PROJECT_ORDER_SCOPE = 'projects'
 export const PINNED_PROJECT_ORDER_SCOPE = 'pinned-projects'
 export type ProjectOrderScope = typeof PROJECT_ORDER_SCOPE | typeof PINNED_PROJECT_ORDER_SCOPE
+export const TEAM_ORDER_SCOPE = 'team-headers'
+export const AGENT_GROUP_ORDER_SCOPE = 'agent-group-headers'
 const PINNED_ORDER_SCOPE = 'pinned'
 const PROJECTLESS_ORDER_SCOPE = 'projectless'
 const ALL_ORDER_SCOPE = 'all'

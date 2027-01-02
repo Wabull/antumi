@@ -1,0 +1,56 @@
+/* The list by team: a team is a heading of one line, its badge in the rows' icon column, over its tasks
+   and who is at work on each. */
+.conversation-list .sidebar-teams ul { padding: 0; }
+.sidebar-teams { padding: 0 8px 8px; }
+.sidebar-team + .sidebar-team { margin-block-start: 4px; }
+.sidebar-team-home { position: relative; }
+.sidebar-team-home:has(> .sidebar-header-grip) { display: flex; align-items: center; }
+.conversation-list .sidebar-team-home > .conversation-row { --row-pad: 5px; --mark-rows: 1; flex: 1; align-items: center; min-width: 0; padding-inline-start: 11px; }
+.sidebar-team-home > .conversation-row > .task-row-meta { display: none; }
+.sidebar-team-home > .conversation-row > .squad-team-symbol[data-small] { justify-self: center; width: 20px; height: 20px; }
+.conversation-list[data-density='compact'] .sidebar-team-home > .conversation-row > .squad-team-symbol[data-small] { width: 16px; height: 16px; }
+.sidebar-team-home:has(> .sidebar-team-tail) > .conversation-row { padding-inline-end: 84px; }
+.sidebar-team-home:has(> .sidebar-team-tail > [aria-expanded='true']) > .conversation-row { padding-inline-end: 52px; }
+.sidebar-team-home:has(> .sidebar-team-tail) .conversation-age { display: none; }
+.sidebar-team-unavailable { cursor: default; }
+.sidebar-team-unavailable:hover { background: transparent; }
+.sidebar-team-lead, .sidebar-team-worker { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The team's name shows whole before any of its lead's. */
+.sidebar-team-home .conversation-row-title > .task-row-title { flex-shrink: 0; max-width: 100%; }
+.sidebar-team-lead { color: var(--text-muted); font-size: 12px; }
+/* Over the row's right end, which opens the lead's home; only the chevron is its own button. */
+.sidebar-team-tail { position: absolute; inset-inline-end: 10px; inset-block: 0; display: flex; align-items: center; gap: 8px; color: var(--text-3); font-size: 12px; pointer-events: none; }
+.sidebar-team-toggle { width: 20px; height: 20px; pointer-events: auto; }
+.sidebar-team-toggle svg { width: 12px; height: 12px; transition: transform 0.15s; }
+.sidebar-team-toggle[aria-expanded='false'] svg { transform: rotate(-90deg); }
+.sidebar-team-toggle:focus-visible, button.sidebar-team-assignment:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.sidebar-team-tasks .conversation-row { padding-inline-start: 19px; }
+.conversation-list .sidebar-teams .sidebar-team-assignments { padding: 0 0 4px 46px; }
+.conversation-list[data-density='compact'] .sidebar-teams .sidebar-team-assignments { padding-inline-start: 34px; }
+.sidebar-team-assignment {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 8px;
+  width: 100%;
+  min-height: 28px;
+  padding: 3px 11px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-align: start;
+}
+button.sidebar-team-assignment { cursor: pointer; }
+button.sidebar-team-assignment:hover { background: var(--surface-muted); }
+button.sidebar-team-assignment[aria-current='true'] { background: var(--surface); border-color: var(--border); }
+.sidebar-team-assignment .agent-status-mark { margin-top: 0; }
+.sidebar-team-assignment .agent-status-ring { display: none; }
+.sidebar-team-assignment .conversation-snippet { grid-column: 2 / -1; }
+.sidebar-team-agent { display: grid; place-items: center; }
+.sidebar-team-agent svg { width: 14px; height: 14px; }
+.sidebar-team-work-status { color: var(--text-muted); white-space: nowrap; }
+.conversation-list[data-density='compact'] .sidebar-team-tasks .task-row-meta:has(.conversation-task-status[data-status='review']) { display: block; }
+@media (prefers-reduced-motion: reduce) { .sidebar-team-toggle svg { transition: none; } }

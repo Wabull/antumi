@@ -17,8 +17,7 @@ export type WorkingPhase = 'tools' | 'thinking' | 'replying' | 'waiting' | 'aski
 const PHASE: Record<WorkingPhase, string> = localized(() => ({ tools: t('ChatWorking.runningTools'), thinking: t('chatTools.thinking'), replying: t('ChatWorking.writingReply'), waiting: t('chatTools.wait'), asking: t('ChatWorking.waitingForYourAnswer'), working: t('ChatWorking.processing') }))
 
 // What the agent is at, at a glance: thinking, running a tool, writing the reply, waiting on work it
-// left in the background, or on the user. Keyed by phase, so each starts its motion afresh. The
-// brain is Lucide's (ISC licence).
+// left in the background, or on the user. Keyed by phase, so each starts its motion afresh.
 function PhaseIcon({ phase }: { phase: WorkingPhase }) {
   const icon = (() => {
     switch (phase) {
@@ -48,20 +47,25 @@ function PhaseIcon({ phase }: { phase: WorkingPhase }) {
       case 'asking':
         return <span className="chat-working-ask" />
       default:
-        return (
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z" />
-            <path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z" />
-            <path d="M17.599 6.5a3 3 0 0 0 .399-1.375M6.003 5.125A3 3 0 0 0 6.401 6.5M3.477 10.896a4 4 0 0 1 .585-.396M19.938 10.5a4 4 0 0 1 .585.396M6 18a4 4 0 0 1-1.967-.516M19.967 17.484A4 4 0 0 1 18 18" />
-            <path className="chat-working-signal" d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4" />
-            <circle className="chat-working-spark" cx="7" cy="9" r="1.3" stroke="none" />
-            <circle className="chat-working-spark" cx="17" cy="9.5" r="1.3" stroke="none" />
-            <circle className="chat-working-spark" cx="12" cy="15.5" r="1.3" stroke="none" />
-          </svg>
-        )
+        return <ChatWorkingBrain active />
     }
   })()
   return <span key={phase} className="chat-working-icon" data-phase={phase} aria-hidden="true">{icon}</span>
+}
+
+// Lucide brain (ISC licence).
+export function ChatWorkingBrain({ active }: { active: boolean }) {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M12 5a3 3 0 1 0-5.997.125 4 4 0 0 0-2.526 5.77 4 4 0 0 0 .556 6.588A4 4 0 1 0 12 18Z" />
+    <path d="M12 5a3 3 0 1 1 5.997.125 4 4 0 0 1 2.526 5.77 4 4 0 0 1-.556 6.588A4 4 0 1 1 12 18Z" />
+    <path d="M17.599 6.5a3 3 0 0 0 .399-1.375M6.003 5.125A3 3 0 0 0 6.401 6.5M3.477 10.896a4 4 0 0 1 .585-.396M19.938 10.5a4 4 0 0 1 .585.396M6 18a4 4 0 0 1-1.967-.516M19.967 17.484A4 4 0 0 1 18 18" />
+    {active && <>
+      <path className="chat-working-signal" d="M15 13a4.5 4.5 0 0 1-3-4 4.5 4.5 0 0 1-3 4" />
+      <circle className="chat-working-spark" cx="7" cy="9" r="1.3" stroke="none" />
+      <circle className="chat-working-spark" cx="17" cy="9.5" r="1.3" stroke="none" />
+      <circle className="chat-working-spark" cx="12" cy="15.5" r="1.3" stroke="none" />
+    </>}
+  </svg>
 }
 
 // What runs in the background, a row each: what it is, how long it has run, the command itself, and

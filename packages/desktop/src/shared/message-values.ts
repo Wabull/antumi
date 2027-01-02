@@ -4439,6 +4439,15 @@ export interface MessageValues {
   "ConversationActions.archiveConversations": { count: number | string }
   "ConversationActions.deleteConversations": { count: number | string }
   "ConversationActions.alsoCleanTheirWorktrees": { count: number | string }
+  "ConversationList.listTitle": NoValues
+  "ConversationList.agentCount": { count: number }
+  "ConversationList.reorderHeader": { name: unknown }
+  "ConversationList.reorderHeaderWithContext": { label: unknown; host: unknown; kind: string; number: number }
+  "ConversationList.openAgentHome": { name: unknown }
+  "ConversationList.agentSideChats": { name: unknown }
+  "ConversationList.agentChatCount": { count: number }
+  "ConversationList.startSideChat": NoValues
+  "ConversationList.agentChatsEmpty": NoValues
   "ConversationList.teamApproval": NoValues
   "ConversationList.teamReply": NoValues
   "ConversationList.teamInput": NoValues
@@ -4455,7 +4464,7 @@ export interface MessageValues {
   "ConversationList.moveToProject": NoValues
   "ConversationList.moveToProjectConfirm": { value1: unknown; value2: unknown }
   "ConversationList.noGrouping": NoValues
-  "ConversationList.agent": NoValues
+  "ConversationList.agentTool": NoValues
   "ConversationList.runStatus": NoValues
   "ConversationList.month": NoValues
   "ConversationList.recentActivity": NoValues
@@ -4487,7 +4496,6 @@ export interface MessageValues {
   "ConversationList.showArchived": { archived: unknown }
   "ConversationList.conversationTitle": NoValues
   "ConversationList.inPane": { value1: unknown }
-  "ConversationList.conversations": NoValues
   "ConversationList.searchConversations": NoValues
   "ConversationList.groupAndSort": NoValues
   "ConversationList.newConversation": NoValues
@@ -4609,6 +4617,13 @@ export interface MessageValues {
   "ConversationInspector.noUncommittedChanges": NoValues
   "ConversationInspector.youShareTheProjectDirectoryUncommittedChangesMay": NoValues
   "ConversationInspector.conversationInspector": NoValues
+  "ConversationTeams.noMatch": NoValues
+  "ConversationTeams.homeUnavailable": NoValues
+  "ConversationTeams.reorderWithLead": { name: unknown; lead: unknown }
+  "ConversationTeams.reorderNumbered": { name: unknown; number: number }
+  "ConversationTeams.workToggle": { name: unknown }
+  "ConversationTeams.noChat": NoValues
+  "ConversationTeams.otherChats": NoValues
   "ConversationPeek.details": NoValues
   "ConversationPeek.agent": NoValues
   "ConversationPeek.status": NoValues

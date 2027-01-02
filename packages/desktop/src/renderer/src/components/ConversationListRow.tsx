@@ -1,6 +1,6 @@
-import { memo, type DragEvent, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { Fragment, memo, type DragEvent, type HTMLAttributes, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import { shallow } from 'zustand/shallow'
-import { checkArchiveDiscussion, checkMoveConversationProject, sourceLabel, type Conversation, type ConversationSearchHit, type Discussion, type LineageNode, type OriginKind, type Task } from '@antumi/protocol'
+import { checkArchiveDiscussion, checkMoveConversationProject, sourceLabel, type Conversation, type ConversationSearchHit, type Discussion, type LineageNode, type OriginKind, type Squad, type Task } from '@antumi/protocol'
 import type { HostKey } from '../../../shared/backend-location'
 import { requestChatFind } from '../chat-find-requests'
 import { sameItem, taskArchived, type ListItem } from '../conversation-list-items'
@@ -15,29 +15,30 @@ import { HostScope, useHostKey } from '../host-scope'
 import { getLanguage, t } from '../i18n'
 import { useAgentIdentity } from '../agent-identity'
 import { STATUS_LABEL } from '../labels'
-import { usePreferences, type Preferences } from '../preferences'
+import { usePreferences, type RowGrouping } from '../preferences'
 import type { PullRequestLine } from '../pull-requests'
 import type { ProjectDragSource } from '../sidebar-order'
 import { saveTaskText } from '../unsaved-edits'
 import { selectDiscussion } from '../window-store'
 import { conversationActivity, type TeamStatus } from '../work-activity'
-import { ProfileAvatar } from './AgentAvatar'
 import { ChannelOrigin } from './ChannelOrigin'
 import { ContextUsage } from './ContextUsage'
 import { archiveConversation, conversationPlacing, pinConversation, renameConversation, RowQuickActions, type RowQuickAction } from './ConversationActions'
 import { ConversationGroupActivity } from './ConversationGroupActivity'
 import type { useConversationPeek } from './ConversationPeek'
+import { ConversationStanding, useRowStanding, type RowStanding } from './ConversationStanding'
 import { ConversationMark } from './ConversationStatus'
 import { DiscussionMark, DiscussionMarks } from './DiscussionActions'
 import { Mark, ShortMark } from './HostMark'
-import { AgentIcon, BoardIcon, ChevronDownIcon } from './icons'
+import { BoardIcon, ChevronDownIcon } from './icons'
 import { PluginBadges } from './PluginBadges'
 import { ProjectIcon } from './ProjectIcon'
 import { projectName, projectNames } from './ProjectPicker'
 import { SourceCommentBadge } from './SourceUpdatesPanel'
+import { SquadMark } from './TeamBadge'
 import { TitleEditor } from './TitleEditor'
 
-type GroupBy = Preferences['conversationGroup']
+type GroupBy = RowGrouping
 
 // What the list does for its rows, one for all of them and the same from one drawing to the next.
 export type RowActions = {
@@ -54,6 +55,8 @@ export type RowActions = {
 // What may be dragged: into another place of its `scope` where the list is ordered by hand, beside
 // the conversation in front (`split`), or to another project.
 export type SortableRow = { host: HostKey; id: string; scope?: string; split?: boolean; projectMove?: ProjectDragSource; orderId?: string }
+
+export type SidebarHeaderSort = (host: HostKey, id: string) => { handle: ReactNode; drop: HTMLAttributes<HTMLElement> } | undefined
 
 export function sortableProps(row: SortableRow, actions: Pick<RowActions, 'moveByKey' | 'dragStart' | 'dragEnd'>) {
   const { id, scope, split = false, projectMove } = row
@@ -73,7 +76,7 @@ export function sortableProps(row: SortableRow, actions: Pick<RowActions, 'moveB
 
 // How a row stands among those around it. `origin` names its source unless it sits right under it
 // (`relation`, said from the root's side); `family` is a root with what came from it, folded or not.
-// `underAgent`: listed under its pinned agent, whose name it need not carry. `project`: the one a row
+// `underAgent`: listed under its agent or team, whose name it need not carry. `project`: the one a row
 // may be dragged out of, null for none; undefined where rows are not moved between projects.
 export type RowProps = {
   host: HostKey
@@ -98,6 +101,9 @@ export type RowProps = {
   project?: string | null
   query: string
   hit?: ConversationSearchHit
+  // The team whose lead's home this is: the row stands for the team, by its badge and name.
+  squad?: Squad
+  canOpen?: () => boolean
   actions: RowActions
 }
 
@@ -128,10 +134,10 @@ function Age({ at, now, children }: { at: number; now: number; children?: ReactN
   return <span className="conversation-age" title={new Date(at).toLocaleString(getLanguage())}>{children}{shortTimeAgo(at, now)}</span>
 }
 
-function Highlighted({ text, query }: { text: string; query: string }) {
+export function ConversationSnippet({ id, text, query }: { id?: string; text: string; query: string }) {
   const at = text.toLowerCase().indexOf(query.toLowerCase())
-  if (at < 0) return <>{text}</>
-  return <>{text.slice(0, at)}<mark>{text.slice(at, at + query.length)}</mark>{text.slice(at + query.length)}</>
+  return <span id={id} className="conversation-snippet">{at < 0 ? text :
+    <>{text.slice(0, at)}<mark>{text.slice(at, at + query.length)}</mark>{text.slice(at + query.length)}</>}</span>
 }
 
 // Under a project's heading, the primary project goes without saying: only the others it reaches.
@@ -141,58 +147,47 @@ export function metaProjects(host: HostKey, paths: readonly string[], underProje
   return others.length > 0 ? `+${others.map((path) => projectName(host, path)).join(t('labels.listSeparator'))}` : null
 }
 
-// A saved agent's name stays beside the topic, including when a source mark leads the row.
-function ConversationIdentity({ profile }: { profile: Conversation['profile'] }) {
-  if (!profile) return null
-  return <span className="conversation-identity" title={profile.name} aria-label={`${t('ConversationPeek.agent')}: ${profile.name}`}>
-    <span className="conversation-identity-name">{profile.name}</span>
-  </span>
-}
-
-// The agent by its mark, which reads faster than its name and leaves room for the project; the name
-// is its label and tooltip.
-// Its agent and projects, then how it stands: while its agent works, what it is on; while it waits
-// on the user, what it asked. `heading` is what the group it is listed under is named after, which
-// the row leaves out.
-// Where it came from, for a row standing apart from its source: 「分叉自「X」」.
-function OriginLabel({ label }: { label: string | null }) {
-  if (!label) return null
-  return <><span className="conversation-row-origin" title={label}>{label}</span>{' · '}</>
-}
-
-// How its pull request stands, in place of an idle agent's standing; what waits on the user goes first.
-function standing(conversation: Conversation, pull: PullRequestLine | undefined): string {
-  const { idle, label } = conversationState(conversation)
-  if (!idle || !pull) return label
+// How its pull request stands, where the row is at rest.
+function pullText(pull: PullRequestLine): string {
   return pull.state === 'merged' ? t('PullRequest.row.merged', { name: pull.name }) : t('PullRequest.row.waiting', { name: pull.name, done: pull.done, total: pull.total })
 }
 
-function ConversationMeta({ conversation, pull, heading = 'none', origin = null }: { conversation: Conversation; pull?: PullRequestLine; heading?: GroupBy; origin?: string | null }) {
+// A row's second line, most telling first as its end is what gets cut: how it stands, then what it
+// is on or asked, who it is and where.
+function MetaParts({ parts }: { parts: readonly (ReactNode | false | null | undefined)[] }) {
+  return parts.filter(Boolean).map((part, index) => <Fragment key={index}>{index > 0 && <span className="meta-dot" aria-hidden="true"> · </span>}{part}</Fragment>)
+}
+
+// `heading` is what the group it is listed under is named after, which the row leaves out.
+// `underAgent`: listed under its agent, whose name it need not carry.
+function ConversationMeta({ conversation, standing, pull, heading = 'none', origin = null, underAgent = false }: { conversation: Conversation; standing: RowStanding; pull?: PullRequestLine; heading?: GroupBy; origin?: string | null; underAgent?: boolean }) {
   const host = useHostKey()
   useHostPreferences((p) => p.projectNames)
-  const { label: agent, icon } = useAgentIdentity(conversation)
-  const activity = conversationActivity(conversation, conversation.agent)
-  const state = activity?.detail ?? standing(conversation, pull)
+  const { label: agent } = useAgentIdentity(conversation)
+  const { profile, source } = conversation
+  const detail = conversationActivity(conversation, conversation.agent)?.detail
   const paths = conversation.projectGroupPath ? [conversation.projectGroupPath, ...conversation.projectPaths.slice(1)] : conversation.projectPaths
   const projects = metaProjects(host, paths, heading === 'project')
   const marked = usePreferences((state) => state.projectIconStyle !== 'folder')
-  return (
-    <>
-      <OriginLabel label={origin} />
-      {/* The row's mark already says which source; its name stays in the tooltip. */}
-      {conversation.source && <><span className="conversation-source-info" title={sourceLabel(conversation.source)}>{conversation.source.key}</span><span aria-hidden="true">·</span></>}
-      {/* Opened for a chat platform's asker, which the title alone does not say. */}
-      {conversation.channel && <><span className="conversation-source-info"><ChannelOrigin conversation={conversation} /></span><span aria-hidden="true">·</span></>}
-      {conversation.autoInvestigationId && <span className="conversation-auto-label">{t('AutoInvestigation.automatic')}</span>}
-      {/* A saved agent's avatar takes the main icon's place, so its agent's logo shows here; a source's
-          icon takes it instead, so a saved agent under a source shows its avatar here. */}
-      {heading !== 'agent' && (conversation.source && conversation.profile
-        ? <span className="conversation-agent" role="img" aria-label={conversation.profile.name} title={conversation.profile.name}><ProfileAvatar profile={conversation.profile} /></span>
-        : (conversation.profile || conversation.source) && <span className="conversation-agent" role="img" aria-label={agent} title={agent}><AgentIcon agent={conversation.agent} icon={icon} /></span>)}
-      {projects !== null && <><span className="conversation-projects">{marked && heading !== 'project' && paths[0] && <ProjectIcon path={paths[0]} />}{projects}</span>{' · '}</>}
-      <span className="conversation-live" data-state={activity?.state}>{state}</span>
-    </>
-  )
+  const resting = standing.glyph === 'idle'
+  const named = heading !== 'agent' && !underAgent
+  // A home conversation bears its agent's name already; a plain chat's mark is its agent's logo, so
+  // its name only stands in where the line would be empty.
+  const who = named && profile && profile.name !== conversation.title ? profile.name : null
+  const parts = [
+    !resting && <ConversationStanding standing={standing} />,
+    detail && detail !== standing.label && <span className="conversation-live">{detail}</span>,
+    resting && pull && <span className="conversation-live">{pullText(pull)}</span>,
+    conversation.autoInvestigationId && <span className="conversation-auto-label">{t('AutoInvestigation.automatic')}</span>,
+    // The row's mark already says which source; its name stays in the tooltip.
+    source && <span className="conversation-source-info" title={sourceLabel(source)}>{source.key}</span>,
+    // Opened for a chat platform's asker, which the title alone does not say.
+    conversation.channel && <span className="conversation-source-info"><ChannelOrigin conversation={conversation} /></span>,
+    who,
+    origin && <span className="conversation-row-origin" title={origin}>{origin}</span>,
+    projects !== null && <span className="conversation-projects">{marked && heading !== 'project' && paths[0] && <ProjectIcon path={paths[0]} />}{projects}</span>
+  ]
+  return <MetaParts parts={parts.some(Boolean) ? parts : [agent]} />
 }
 
 // A task's row carries the board's icon, as the sidebar's 任务 entry has it, in the same status ring
@@ -212,29 +207,26 @@ function TaskMark({ task, conversation, team, waiting = false }: { task: Task; c
   )
 }
 
-// As a conversation's, with the task's status between the projects and how its chat stands.
-function TaskMeta({ task, conversation, team, pull, heading = 'none', origin = null }: { task: Task; conversation: Conversation; team?: TeamStatus; pull?: PullRequestLine; heading?: GroupBy; origin?: string | null }) {
+// As a conversation's. A team says how all of it stands, and its name; a task of one says its own
+// status where its chat at rest would say nothing.
+function TaskMeta({ task, conversation, team, standing, pull, heading = 'none', origin = null, underTeam = false }: { task: Task; conversation: Conversation; team?: TeamStatus; standing: RowStanding; pull?: PullRequestLine; heading?: GroupBy; origin?: string | null; underTeam?: boolean }) {
   const host = useHostKey()
   useHostPreferences((p) => p.projectNames)
-  const { label: agent, icon } = useAgentIdentity(conversation)
-  const activity = conversationActivity(conversation, conversation.agent)
-  const state = activity?.detail ?? standing(conversation, pull)
+  const { label: agent } = useAgentIdentity(conversation)
+  const squad = useCore((s) => task.squadId ? s.squads[task.squadId]?.name : undefined)
+  const detail = team ? null : conversationActivity(conversation, conversation.agent)?.detail
   const projects = metaProjects(host, task.repos.map((repo) => repo.path), heading === 'project')
-  return (
-    <>
-      <OriginLabel label={origin} />
-      {heading !== 'agent' && (conversation.profile
-        ? <span className="conversation-agent" role="img" aria-label={conversation.profile.name} title={conversation.profile.name}><ProfileAvatar profile={conversation.profile} /></span>
-        : <span className="conversation-agent" role="img" aria-label={agent} title={agent}><AgentIcon agent={conversation.agent} icon={icon} /></span>)}
-      {team ? <>
-        <span className="conversation-live conversation-task-status" data-state={team.glyph} data-status={task.status}>{team.label}</span>
-        {projects !== null && <> · {projects}</>}
-      </> : <>
-        {projects !== null && <>{projects}{' · '}</>}
-        <span className="status-pill conversation-task-status" data-status={task.status}>{STATUS_LABEL[task.status]}</span> · <span className="conversation-live" data-state={activity?.state}>{state}</span>
-      </>}
-    </>
-  )
+  const resting = standing.glyph === 'idle'
+  return <MetaParts parts={[
+    !resting && <ConversationStanding standing={standing} />,
+    detail && detail !== standing.label && <span className="conversation-live">{detail}</span>,
+    team ? (resting || standing.glyph === 'unseen') && <span className="conversation-task-status" data-status={task.status}>{team.label}</span>
+      : (resting || task.status !== 'running') && <span className="conversation-task-status" data-status={task.status}>{STATUS_LABEL[task.status]}</span>,
+    resting && pull && <span className="conversation-live">{pullText(pull)}</span>,
+    team ? !underTeam && squad : heading !== 'agent' && (conversation.profile?.name ?? agent),
+    origin && <span className="conversation-row-origin" title={origin}>{origin}</span>,
+    projects
+  ]} />
 }
 
 // Its members' marks and where it stands; that it is a group chat, its status mark says.
@@ -245,8 +237,8 @@ function DiscussionMeta({ discussion, heading = 'none' }: { discussion: Discussi
   return (
     <>
       <DiscussionMarks discussion={discussion} />
-      {projects !== null && <>{projects}{' · '}</>}
       <span className="conversation-live">{discussionProgress(discussion)}</span>
+      {projects !== null && <>{' · '}{projects}</>}
     </>
   )
 }
@@ -349,8 +341,9 @@ function sameFamily(a: RowProps['family'], b: RowProps['family']): boolean {
   })
 }
 
-function ConversationRow({ conversation, pull, host, heading, mark, interrupted, now, current, renaming, menuOpen, pane, origin, relation, family, expanded, underAgent, orderScope, project, query, hit, actions }: RowProps & { conversation: Conversation; pull?: PullRequestLine }) {
-  const meta = <span className="task-row-meta" data-source={Boolean(conversation.source || conversation.channel) || undefined}><Mark mark={mark} interrupted={interrupted} /><ConversationMeta conversation={conversation} pull={pull} heading={heading} origin={origin} /></span>
+function ConversationRow({ conversation, pull, host, heading, mark, interrupted, now, current, renaming, menuOpen, pane, origin, relation, family, expanded, underAgent, orderScope, project, query, hit, squad, canOpen, actions }: RowProps & { conversation: Conversation; pull?: PullRequestLine }) {
+  const standing = useRowStanding(conversation)
+  const meta = <span className="task-row-meta"><Mark mark={mark} interrupted={interrupted} /><ConversationMeta conversation={conversation} standing={standing} pull={pull} heading={heading} origin={origin} underAgent={underAgent} /></span>
   // A row that stands for itself carries its own project (null when it has none, as in 无项目); one
   // listed under a pinned agent belongs to that agent, and a task's or a group chat's chat has its
   // project where the task or chat stands.
@@ -360,7 +353,6 @@ function ConversationRow({ conversation, pull, host, heading, mark, interrupted,
   if (renaming) return <div className="task-row conversation-row" data-renaming>
     <ConversationMark conversation={conversation} waiting={pull?.state === 'waiting'} />
     <span className="conversation-row-title">
-      {!underAgent && <ConversationIdentity profile={conversation.profile} />}
       <TitleEditor title={conversation.title} label={t('ConversationList.conversationTitle')} onSave={(title) => void renameConversation(conversation.id, title)} onDone={actions.endRename} />
     </span>
     {meta}
@@ -369,27 +361,30 @@ function ConversationRow({ conversation, pull, host, heading, mark, interrupted,
     type="button"
     className="task-row conversation-row"
     data-conversation-id={conversation.id}
+    data-under-agent={underAgent || undefined}
     data-menu-open={menuOpen || undefined}
     data-interrupted={interrupted || undefined}
     aria-current={current}
     {...actions.peek(conversation.id)}
     {...sortableProps({ host, id: conversation.id, scope: orderScope, split: canSplit(conversation), projectMove }, actions)}
     onClick={(event) => {
+      if (canOpen && !canOpen()) return
       if (hit) requestChatFind(conversation.id, query, hit.message)
       actions.open(conversation, event)
     }}
     onContextMenu={(event) => actions.menu(conversation.id, event)}
   >
-    <ConversationMark conversation={conversation} waiting={pull?.state === 'waiting'} />
+    {squad ? <SquadMark squad={squad} /> : <ConversationMark conversation={conversation} waiting={pull?.state === 'waiting'} />}
     <span className="conversation-row-title">
-      {!underAgent && <ConversationIdentity profile={conversation.profile} />}
-      <span className="task-row-title">{conversation.title}</span><SourceCommentBadge target={{ kind: 'conversation', id: conversation.id }} />
+      <span className="task-row-title">{squad?.name ?? conversation.title}</span><SourceCommentBadge target={{ kind: 'conversation', id: conversation.id }} />
       <PluginBadges kind="conversation" id={conversation.id} />
+      {squad && <span className="sidebar-team-lead" title={conversation.title}>{conversation.title}</span>}
       <RowLineage relation={relation} family={family} expanded={expanded} />
     </span>
     <span className="conversation-trailing">
       <span className="conversation-trailing-top">
         <ShortMark mark={mark} interrupted={interrupted} />
+        <ConversationStanding standing={standing} short />
         {pane !== undefined
           ? <span className="pane-chip" data-active={current} aria-label={t('ConversationList.inPane', { value1: pane })}>{pane}</span>
           : <Age at={conversation.updatedAt} now={now} />}
@@ -398,7 +393,7 @@ function ConversationRow({ conversation, pull, host, heading, mark, interrupted,
       {conversation.context && <ContextUsage context={conversation.context} showTokens shape="meter" />}
     </span>
     {meta}
-    {hit?.snippet && <span className="conversation-snippet"><Highlighted text={hit.snippet} query={query} /></span>}
+    {hit?.snippet && <ConversationSnippet text={hit.snippet} query={query} />}
   </button>
 }
 
@@ -431,8 +426,9 @@ function DiscussionRow({ discussion, host, heading, mark, interrupted, now, curr
 
 // A task's row opens the task on its chat, where the task's own header and toolbar are; it is not
 // dragged into a split, as its chat cannot stand beside a conversation.
-function TaskRow({ task, conversation, team, pull, host, heading, mark, interrupted, now, current, renaming, menuOpen, origin, relation, family, expanded, orderScope, query, hit, actions }: RowProps & { task: Task; conversation: Conversation; team?: TeamStatus; pull?: PullRequestLine }) {
-  const meta = <span className="task-row-meta"><Mark mark={mark} interrupted={interrupted} /><TaskMeta team={team} pull={pull} task={task} conversation={conversation} heading={heading} origin={origin} /></span>
+function TaskRow({ task, conversation, team, pull, host, heading, mark, interrupted, now, current, renaming, menuOpen, origin, relation, family, expanded, underAgent, orderScope, query, hit, canOpen, actions }: RowProps & { task: Task; conversation: Conversation; team?: TeamStatus; pull?: PullRequestLine }) {
+  const standing = useRowStanding(conversation, team)
+  const meta = <span className="task-row-meta"><Mark mark={mark} interrupted={interrupted} /><TaskMeta team={team} standing={standing} pull={pull} task={task} conversation={conversation} heading={heading} origin={origin} underTeam={underAgent} /></span>
   if (renaming) return <div className="task-row conversation-row" data-renaming>
     <TaskMark team={team} task={task} conversation={conversation} waiting={pull?.state === 'waiting'} />
     <span className="conversation-row-title">
@@ -450,6 +446,7 @@ function TaskRow({ task, conversation, team, pull, host, heading, mark, interrup
     {...actions.peek(task.id)}
     {...sortableProps({ host, id: task.id, scope: orderScope }, actions)}
     onClick={() => {
+      if (canOpen && !canOpen()) return
       if (hit) requestChatFind(conversation.id, query, hit.message)
       selectTask(task.id, 'chat')
     }}
@@ -462,10 +459,10 @@ function TaskRow({ task, conversation, team, pull, host, heading, mark, interrup
       <RowLineage relation={relation} family={family} expanded={expanded} />
     </span>
     <span className="conversation-trailing">
-      <span className="conversation-trailing-top"><ShortMark mark={mark} interrupted={interrupted} /><Age at={Math.max(task.updatedAt, conversation.updatedAt)} now={now} />{family && <FamilyFold family={family} expanded={expanded} onToggle={() => actions.toggleFamily(host, task.id)} />}</span>
+      <span className="conversation-trailing-top"><ShortMark mark={mark} interrupted={interrupted} /><ConversationStanding standing={standing} short /><Age at={Math.max(task.updatedAt, conversation.updatedAt)} now={now} />{family && <FamilyFold family={family} expanded={expanded} onToggle={() => actions.toggleFamily(host, task.id)} />}</span>
       {conversation.context && <ContextUsage context={conversation.context} showTokens shape="meter" />}
     </span>
     {meta}
-    {hit?.snippet && <span className="conversation-snippet"><Highlighted text={hit.snippet} query={query} /></span>}
+    {hit?.snippet && <ConversationSnippet text={hit.snippet} query={query} />}
   </button>
 }

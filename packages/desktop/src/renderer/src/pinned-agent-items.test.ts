@@ -43,6 +43,29 @@ describe('itemAgent', () => {
   })
 })
 
+describe('a delegated member', () => {
+  const handed = (n: number, caller: number, patch: Partial<Conversation> = {}) => chat(n, { profile: coord, parentConversationId: id(caller), ...patch })
+  const held = (items: ListItem[], patch: Partial<typeof options> = {}) => Object.fromEntries(arrangePinnedAgents(items, { ...options, ...patch }).agents.map(({ profile, items }) => [profile.name, ids(items).toSorted()]))
+
+  it('is listed with its caller, however deep, whether or not its own agent is pinned', () => {
+    const items = [chat(1, { profile: dev }), handed(2, 1), chat(3, { profile: other, parentConversationId: id(2) })]
+    expect(held(items)).toEqual({ 开发员: [id(1), id(2), id(3)], 协调员: [] })
+    expect(held(items, { agents: [dev] })).toEqual({ 开发员: [id(1), id(2), id(3)] })
+  })
+
+  it('goes with the agent whose home called it', () => {
+    expect(held([handed(2, 9)], { homes: new Map([[dev.id, conversation(9, { profile: dev })]]) })).toEqual({ 开发员: [id(2)], 协调员: [] })
+  })
+
+  it('stays with its own agent where its caller is another\'s, gone, pinned or archived, or it is pinned itself', () => {
+    for (const items of [
+      [chat(1), handed(2, 1)], [handed(2, 1)], [chat(1, { profile: dev, pinnedAt: 1 }), handed(2, 1)],
+      [chat(1, { profile: dev, archivedAt: 1 }), handed(2, 1)], [chat(1, { profile: dev }), handed(2, 1, { pinnedAt: 1 })],
+      [handed(2, 3), handed(3, 2)]
+    ]) expect(held(items)['协调员']).toContain(id(2))
+  })
+})
+
 describe('arrangePinnedAgents', () => {
   it('puts every row of a pinned agent under it, in pin order, and leaves the rest to the groups', () => {
     const items = [

@@ -8,10 +8,10 @@ import { hostOf } from './hosts'
 import { projectColorKey } from './project-colors'
 import type { PullRequestLine } from './pull-requests'
 import type { TeamStatus } from './work-activity'
-import type { Preferences } from './preferences'
+import type { Preferences, RowGrouping } from './preferences'
 
 // By computer, the list groups each host's rows itself (conversation-list-hosts.ts).
-type GroupBy = Exclude<Preferences['conversationGroup'], 'host'>
+type GroupBy = Exclude<RowGrouping, 'host'>
 
 export type ConversationKinds = Preferences['conversationKinds']
 

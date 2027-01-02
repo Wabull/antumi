@@ -38,6 +38,15 @@ it('remembers monthly conversation grouping after restarting', async () => {
   expect(usePreferences.getState().conversationGroup).toBe('month')
 })
 
+it.each(['profile', 'team'] as const)('remembers grouping by %s', async (group) => {
+  const { setPreference, usePreferences } = await import('./preferences')
+  expect(usePreferences.getState().conversationGroup).toBe('project')
+  setPreference('conversationGroup', group)
+  vi.resetModules()
+  const { usePreferences: reloaded } = await import('./preferences')
+  expect(reloaded.getState().conversationGroup).toBe(group)
+})
+
 it('defaults browserCaptureStyles to false and remembers opting in after restarting', async () => {
   const { DEFAULT_PREFERENCES, setPreference, usePreferences } = await import('./preferences')
   expect(DEFAULT_PREFERENCES.browserCaptureStyles).toBe(false)

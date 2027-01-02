@@ -4758,6 +4758,15 @@
     "alsoCleanTheirWorktrees": "同时清理它们的 {count} 个 worktree"
   },
   "ConversationList": {
+    "listTitle": "会话",
+    "agentCount": "{count} 个智能体",
+    "reorderHeader": "调整{name}的顺序",
+    "reorderHeaderWithContext": "{label}（{host}，{kind, select, team {团队} other {智能体分组}} {number, number}）",
+    "openAgentHome": "打开{name}的主页会话",
+    "agentSideChats": "{name}的其他会话",
+    "agentChatCount": "{count} 条其他会话",
+    "startSideChat": "新建其他会话",
+    "agentChatsEmpty": "没有可显示的会话",
     "teamApproval": "等你审批",
     "teamReply": "等你回复",
     "teamInput": "等你处理",
@@ -4774,7 +4783,7 @@
     "moveToProject": "移动",
     "moveToProjectConfirm": "把「{value1}」移到「{value2}」？Agent 会在新项目里按对话记录交接后继续，不能再接回原来的会话。",
     "noGrouping": "不分组",
-    "agent": "Agent",
+    "agentTool": "Agent 工具",
     "runStatus": "运行状态",
     "month": "月份",
     "recentActivity": "最近活动",
@@ -4806,7 +4815,6 @@
     "showArchived": "显示已归档（{archived}）",
     "conversationTitle": "会话标题",
     "inPane": "在第 {value1} 列",
-    "conversations": "会话列表",
     "searchConversations": "搜索会话",
     "groupAndSort": "分组和排序",
     "newConversation": "新建会话",
@@ -4938,6 +4946,15 @@
     "noUncommittedChanges": "没有未提交的改动",
     "youShareTheProjectDirectoryUncommittedChangesMay": "项目目录和你共用，未提交的改动里也可能有你自己的。",
     "conversationInspector": "会话检查器"
+  },
+  "ConversationTeams": {
+    "noMatch": "没有匹配的团队",
+    "homeUnavailable": "队长的主页会话不可用",
+    "reorderWithLead": "{name}（{lead}）",
+    "reorderNumbered": "{name}（团队 {number, number}）",
+    "workToggle": "查看{name}的工作",
+    "noChat": "没有关联会话",
+    "otherChats": "其他会话"
   },
   "ConversationPeek": {
     "details": "会话详情",

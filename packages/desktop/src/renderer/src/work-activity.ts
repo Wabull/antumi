@@ -1,10 +1,10 @@
 import { getLanguage, t } from './i18n'
 import { useMemo } from 'react'
-import type { AgentKind, Conversation, SquadRun, Task } from '@antumi/protocol'
+import type { AgentKind, Conversation, SquadRun, SquadWork, Task } from '@antumi/protocol'
 import { useCore } from './core-store'
 import { agentLabel } from './labels'
 import { conversationState, delegationNeedsInput, type ConversationGlyph } from './conversation-state'
-import { doingText, memberProgress } from './squad-progress'
+import { doingText, memberConversationProgress, memberProgress } from './squad-progress'
 import { labelValue } from './text-punctuation'
 
 // Who is at work on something right now, said one way on the board, in a task's header and in
@@ -40,16 +40,30 @@ export function squadStatusLabel(task: Task, run: SquadRun | null | undefined): 
 
 export type TeamStatus = { label: string; glyph: ConversationGlyph }
 
+type TeamStatusLinks = {
+  leader: Conversation | undefined
+  assignments: readonly { work: SquadWork; chat: Conversation | null }[]
+}
+
 // The sidebar has room for one status. Keep an actionable request visible while other members work.
-export function teamStatus(task: Task, run: SquadRun | undefined, conversations: Readonly<Record<string, Conversation>>): TeamStatus | undefined {
+export function teamStatus(task: Task, run: SquadRun | undefined, conversations: Readonly<Record<string, Conversation>>, links?: TeamStatusLinks): TeamStatus | undefined {
   if (!task.squadId || !run) return
   if (task.status === 'review') return { label: t('SquadWorkPanel.awaitingReview'), glyph: 'idle' }
   if (task.status !== 'running' || run.state === 'cancelled' || run.state === 'review') return
-  const members = memberProgress(run, conversations)
+  const leader = links ? links.leader : run.leaderConversationId ? conversations[run.leaderConversationId] : undefined
+  const members = links ? [
+    { leader: true, chat: leader, state: memberConversationProgress(leader)?.state ?? 'idle' },
+    ...links.assignments.map(({ work, chat }) => ({
+      leader: false, chat,
+      state: work.state === 'awaiting' || work.state === 'queued' ? work.state : memberConversationProgress(chat ?? undefined)?.state ?? work.state
+    }))
+  ] : memberProgress(run, conversations).map(({ leader, state, conversationId }) => ({
+    leader, state, chat: conversationId ? conversations[conversationId] : undefined
+  }))
   let waiting = false
   let question = false
   for (const member of members) {
-    const chat = member.conversationId ? conversations[member.conversationId] : undefined
+    const { chat } = member
     if (member.state !== 'awaiting' && !(member.leader && chat && delegationNeedsInput(chat))) continue
     const kind = chat?.chat?.request?.kind
     if (kind === 'approval') return { label: t('ConversationList.teamApproval'), glyph: 'awaiting' }
@@ -59,7 +73,6 @@ export function teamStatus(task: Task, run: SquadRun | undefined, conversations:
   if (waiting) return { label: t(question ? 'ConversationList.teamReply' : 'ConversationList.teamInput'), glyph: 'awaiting' }
   const special = squadStatusLabel(task, run)
   if (special) return { label: special, glyph: 'idle' }
-  const leader = run.leaderConversationId ? conversations[run.leaderConversationId] : undefined
   const leaderState = leader && conversationState(leader)
   if (leaderState?.failed) return { label: leaderState.label, glyph: 'failed' }
   if (run.openingPending || leader?.starting || leader?.delegation?.open || members.some(m => m.state === 'running' || m.state === 'starting')) {

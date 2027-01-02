@@ -4758,6 +4758,15 @@
     "alsoCleanTheirWorktrees": "Limpar também {count} {count, plural, one {worktree} other {worktrees}}"
   },
   "ConversationList": {
+    "listTitle": "Bate-papos",
+    "agentCount": "{count, plural, one {# agente} other {# agentes}}",
+    "reorderHeader": "Reordenar {name}",
+    "reorderHeaderWithContext": "{label} ({host}, {kind, select, team {Equipe} other {Grupo de agentes}} {number, number})",
+    "openAgentHome": "Abrir o chat principal de {name}",
+    "agentSideChats": "Chats paralelos de {name}",
+    "agentChatCount": "{count, plural, one {# chat paralelo} other {# chats paralelos}}",
+    "startSideChat": "Iniciar um chat paralelo",
+    "agentChatsEmpty": "Nenhum chat para mostrar",
     "teamApproval": "Aguarda aprovação",
     "teamReply": "Aguarda resposta",
     "teamInput": "Aguarda sua ação",
@@ -4774,7 +4783,7 @@
     "moveToProject": "Mover",
     "moveToProjectConfirm": "Mover “{value1}” para {value2}? O agente continua no novo projeto a partir de uma transferência desse chat e não pode retomar a sessão anterior.",
     "noGrouping": "Sem agrupamento",
-    "agent": "Agent",
+    "agentTool": "Ferramenta de agente",
     "runStatus": "Status de execução",
     "month": "Mês",
     "recentActivity": "Atividade recente",
@@ -4806,7 +4815,6 @@
     "showArchived": "Mostrar arquivado ({archived})",
     "conversationTitle": "Título da conversa",
     "inPane": "No painel {value1}",
-    "conversations": "Bate-papos",
     "searchConversations": "Pesquisar bate-papos",
     "groupAndSort": "Agrupar e classificar",
     "newConversation": "Novo bate-papo",
@@ -4938,6 +4946,15 @@
     "noUncommittedChanges": "Nenhuma alteração não confirmada",
     "youShareTheProjectDirectoryUncommittedChangesMay": "Você compartilha o diretório do projeto. As alterações não confirmadas podem incluir seu próprio trabalho.",
     "conversationInspector": "Inspetor de conversa"
+  },
+  "ConversationTeams": {
+    "noMatch": "Nenhuma equipe encontrada",
+    "homeUnavailable": "Conversa inicial da liderança indisponível",
+    "reorderWithLead": "{name} ({lead})",
+    "reorderNumbered": "{name} (Equipe {number, number})",
+    "workToggle": "Trabalho de {name}",
+    "noChat": "Sem conversa vinculada",
+    "otherChats": "Outras conversas"
   },
   "ConversationPeek": {
     "details": "Detalhes da conversa",

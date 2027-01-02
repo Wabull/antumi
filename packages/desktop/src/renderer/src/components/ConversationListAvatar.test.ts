@@ -72,19 +72,17 @@ describe('an agent\'s face in the conversation list', () => {
     expect(render()).toContain('等你回复')
   })
 
-  it('draws a saved agent\'s own face, and still says which agent it runs on', () => {
+  it('draws a saved agent\'s own face, and names it on the second line', () => {
     testCore.setState({
       conversations: { [id(1)]: chat(1, '审查会话'), [id(2)]: chat(2, '审查任务') },
       tasks: { [id(2)]: task(2) }
     })
     const html = renderToStaticMarkup(createElement(ConversationList))
-    // A chat's row leads with the face, its meta line names the agent.
     const chatRow = row(html, 'data-conversation-id', id(1))
     expect(chatRow).toContain('class="agent-avatar"')
-    expect(chatRow).toContain('agent-mark-claude')
-    // A task's row leads with the board's icon, so its meta line shows the face.
+    expect(chatRow).toContain('代码审查')
+    // A task's row leads with the board's icon.
     const taskRow = row(html, 'data-task-id', id(2))
-    expect(taskRow).toContain('class="agent-avatar"')
-    expect(taskRow).not.toContain('agent-mark-claude')
+    expect(taskRow).toContain('代码审查')
   })
 })

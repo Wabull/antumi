@@ -34,9 +34,7 @@ exports[`a window on one host > draws the sidebar as before 1`] = `
 <h2 class="sidebar-section-title">
 <span class="sidebar-section-icon">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-</span>
-<span>Chats</span>
-<span class="count">15</span>
+</span>Chats<span class="count">15</span>
 </h2>
 <button type="button" class="icon-button sidebar-tool sidebar-search-toggle" aria-label="Search chats" aria-pressed="false" data-tooltip="Search chats">
 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -76,7 +74,7 @@ exports[`a window on one host > draws the sidebar as before 1`] = `
 </span>
 <span class="task-row-meta">
 <span class="conversation-projects">
-<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span> · <span class="conversation-live">Idle</span>
+<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span>
 </span>
 </button>
 <span class="conversation-row-actions" data-count="1">
@@ -121,9 +119,7 @@ exports[`a window on one host > draws the sidebar as before 1`] = `
 </span>
 </span>
 </span>
-<span class="task-row-meta">
-<span class="conversation-live">Idle</span>
-</span>
+<span class="task-row-meta">Claude Code</span>
 </button>
 <span class="conversation-row-actions" data-count="1" data-with-fold="true">
 <button type="button" class="icon-button conversation-row-action" data-kind="archive" aria-label="Archive" title="Archive">
@@ -146,9 +142,7 @@ exports[`a window on one host > draws the sidebar as before 1`] = `
 <span class="conversation-age" title="12/23/2026, 3:58:00 AM">2m</span>
 </span>
 </span>
-<span class="task-row-meta">
-<span class="conversation-live">Idle</span>
-</span>
+<span class="task-row-meta">Claude Code</span>
 </button>
 </li>
 <li class="conversation-family-child">
@@ -164,11 +158,22 @@ exports[`a window on one host > draws the sidebar as before 1`] = `
 </span>
 <span class="conversation-trailing">
 <span class="conversation-trailing-top">
+<span class="conversation-standing conversation-standing-short" data-glyph="unseen" title="New reply">
+<span class="conversation-standing-icon" aria-hidden="true">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+</span>
+<span class="conversation-standing-word">New reply</span>
+</span>
 <span class="conversation-age" title="12/23/2026, 3:57:00 AM">3m</span>
 </span>
 </span>
 <span class="task-row-meta">
-<span class="conversation-live">Idle</span>
+<span class="conversation-standing" data-glyph="unseen">
+<span class="conversation-standing-icon" aria-hidden="true">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+</span>
+<span class="conversation-standing-word">New reply</span>
+</span>
 </span>
 </button>
 <span class="conversation-row-actions" data-count="1">
@@ -183,9 +188,6 @@ exports[`a window on one host > draws the sidebar as before 1`] = `
 <img class="agent-avatar" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22b%22%20gradientUnits%3D%22userSpaceOnUse%22%20cx%3D%2224%22%20cy%3D%2218%22%20r%3D%2250%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23ffb9d5%22%2F%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%23ff7fb2%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23c7638b%22%2F%3E%3C%2FradialGradient%3E%3CradialGradient%20id%3D%22h%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23fff%22%20stop-opacity%3D%22.85%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23fff%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3C%2Fdefs%3E%3Crect%20x%3D%2210%22%20y%3D%2211%22%20width%3D%228%22%20height%3D%2218%22%20rx%3D%224%22%20fill%3D%22url(%23b)%22%2F%3E%3Crect%20x%3D%2220%22%20y%3D%228%22%20width%3D%226%22%20height%3D%2215%22%20rx%3D%223%22%20fill%3D%22url(%23b)%22%2F%3E%3Cg%20transform%3D%22translate(64%200)%20scale(-1%201)%22%3E%3Crect%20x%3D%2210%22%20y%3D%2211%22%20width%3D%228%22%20height%3D%2218%22%20rx%3D%224%22%20fill%3D%22url(%23b)%22%2F%3E%3Crect%20x%3D%2220%22%20y%3D%228%22%20width%3D%226%22%20height%3D%2215%22%20rx%3D%223%22%20fill%3D%22url(%23b)%22%2F%3E%3C%2Fg%3E%3Crect%20x%3D%222%22%20y%3D%2227%22%20width%3D%2210%22%20height%3D%2218%22%20rx%3D%225%22%20fill%3D%22%23c7638b%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%2230%22%20width%3D%222%22%20height%3D%228%22%20rx%3D%221%22%20fill%3D%22%23ffb9d5%22%2F%3E%3Cg%20transform%3D%22translate(64%200)%20scale(-1%201)%22%3E%3Crect%20x%3D%222%22%20y%3D%2227%22%20width%3D%2210%22%20height%3D%2218%22%20rx%3D%225%22%20fill%3D%22%23c7638b%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%2230%22%20width%3D%222%22%20height%3D%228%22%20rx%3D%221%22%20fill%3D%22%23ffb9d5%22%2F%3E%3C%2Fg%3E%3Crect%20x%3D%226%22%20y%3D%2216%22%20width%3D%2252%22%20height%3D%2239%22%20rx%3D%2217%22%20fill%3D%22url(%23b)%22%2F%3E%3Cpath%20d%3D%22M13%2023Q16%2019%2024%2019%22%20stroke%3D%22%23ffb9d5%22%20stroke-width%3D%222%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2223%22%20width%3D%2244%22%20height%3D%2227%22%20rx%3D%2213%22%20fill%3D%22%23ffb9d5%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2222%22%20width%3D%2244%22%20height%3D%2227%22%20rx%3D%2213%22%20fill%3D%22%23c7638b%22%2F%3E%3Crect%20x%3D%2211%22%20y%3D%2223%22%20width%3D%2242%22%20height%3D%2224%22%20rx%3D%2212%22%20fill%3D%22%23141729%22%2F%3E%3Cpath%20d%3D%22M16%2029Q18%2026%2023%2026%22%20stroke%3D%22%2340435b%22%20stroke-width%3D%221.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Crect%20x%3D%2218%22%20y%3D%2232%22%20width%3D%2211%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23ffb9d5%22%2F%3E%3Cg%20transform%3D%22translate(64%200)%20scale(-1%201)%22%3E%3Crect%20x%3D%2218%22%20y%3D%2232%22%20width%3D%2211%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23ffb9d5%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" alt="" draggable="false"/>
 </span>
 <span class="conversation-row-title">
-<span class="conversation-identity" title="Reviewer" aria-label="Agent: Reviewer">
-<span class="conversation-identity-name">Reviewer</span>
-</span>
 <span class="task-row-title">As reviewer</span>
 </span>
 <span class="conversation-trailing">
@@ -193,12 +195,7 @@ exports[`a window on one host > draws the sidebar as before 1`] = `
 <span class="conversation-age" title="12/23/2026, 3:52:00 AM">8m</span>
 </span>
 </span>
-<span class="task-row-meta">
-<span class="conversation-agent" role="img" aria-label="Claude Code" title="Claude Code">
-<svg class="agent-mark agent-mark-claude" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-</span>
-<span class="conversation-live">Idle</span>
-</span>
+<span class="task-row-meta">Reviewer</span>
 </button>
 <span class="conversation-row-actions" data-count="1">
 <button type="button" class="icon-button conversation-row-action" data-kind="archive" aria-label="Archive" title="Archive">
@@ -219,9 +216,7 @@ exports[`a window on one host > draws the sidebar as before 1`] = `
 <span class="conversation-age" title="12/23/2026, 3:40:00 AM">20m</span>
 </span>
 </span>
-<span class="task-row-meta">
-<span class="conversation-live">Idle</span>
-</span>
+<span class="task-row-meta">Codex</span>
 </button>
 <span class="conversation-row-actions" data-count="1">
 <button type="button" class="icon-button conversation-row-action" data-kind="archive" aria-label="Archive" title="Archive">
@@ -242,9 +237,7 @@ exports[`a window on one host > draws the sidebar as before 1`] = `
 <span class="conversation-age" title="12/23/2026, 3:39:00 AM">21m</span>
 </span>
 </span>
-<span class="task-row-meta">
-<span class="conversation-live">Idle</span>
-</span>
+<span class="task-row-meta">Codex</span>
 </button>
 <span class="conversation-row-actions" data-count="1">
 <button type="button" class="icon-button conversation-row-action" data-kind="archive" aria-label="Archive" title="Archive">
@@ -265,9 +258,7 @@ exports[`a window on one host > draws the sidebar as before 1`] = `
 <span class="conversation-age" title="12/23/2026, 3:38:00 AM">22m</span>
 </span>
 </span>
-<span class="task-row-meta">
-<span class="conversation-live">Idle</span>
-</span>
+<span class="task-row-meta">Codex</span>
 </button>
 <span class="conversation-row-actions" data-count="1">
 <button type="button" class="icon-button conversation-row-action" data-kind="archive" aria-label="Archive" title="Archive">
@@ -288,9 +279,7 @@ exports[`a window on one host > draws the sidebar as before 1`] = `
 <span class="conversation-age" title="12/23/2026, 3:37:00 AM">23m</span>
 </span>
 </span>
-<span class="task-row-meta">
-<span class="conversation-live">Idle</span>
-</span>
+<span class="task-row-meta">Codex</span>
 </button>
 <span class="conversation-row-actions" data-count="1">
 <button type="button" class="icon-button conversation-row-action" data-kind="archive" aria-label="Archive" title="Archive">
@@ -331,11 +320,24 @@ exports[`a window on one host > draws the sidebar as before 1`] = `
 </span>
 <span class="conversation-trailing">
 <span class="conversation-trailing-top">
+<span class="conversation-standing conversation-standing-short" data-glyph="awaiting" title="Awaiting approval">
+<span class="conversation-standing-icon" aria-hidden="true">
+<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+</span>
+<span class="conversation-standing-word">Awaiting approval</span>
+</span>
 <span class="conversation-age" title="12/23/2026, 3:56:00 AM">4m</span>
 </span>
 </span>
 <span class="task-row-meta">
-<span class="conversation-projects">+app</span> · <span class="conversation-live" data-state="awaiting">Awaiting approval</span>
+<span class="conversation-standing" data-glyph="awaiting">
+<span class="conversation-standing-icon" aria-hidden="true">
+<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+</span>
+<span class="conversation-standing-word">Awaiting approval</span>
+</span>
+<span class="meta-dot" aria-hidden="true"> · </span>
+<span class="conversation-projects">+app</span>
 </span>
 </button>
 <span class="conversation-row-actions" data-count="1">
@@ -371,9 +373,7 @@ exports[`a window on one host > draws the sidebar as before 1`] = `
 <span class="conversation-age" title="12/23/2026, 3:53:00 AM">7m</span>
 </span>
 </span>
-<span class="task-row-meta">
-<span class="conversation-live">Idle</span>
-</span>
+<span class="task-row-meta">Claude Code</span>
 </button>
 <span class="conversation-row-actions" data-count="1">
 <button type="button" class="icon-button conversation-row-action" data-kind="archive" aria-label="Archive" title="Archive">
@@ -416,9 +416,7 @@ exports[`a window on one host > lists conversations by none as before 1`] = `
 <h2 class="sidebar-section-title">
 <span class="sidebar-section-icon">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-</span>
-<span>Chats</span>
-<span class="count">16</span>
+</span>Chats<span class="count">16</span>
 </h2>
 <button type="button" class="icon-button sidebar-tool sidebar-search-toggle" aria-label="Search chats" aria-pressed="false" data-tooltip="Search chats">
 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -458,7 +456,7 @@ exports[`a window on one host > lists conversations by none as before 1`] = `
 </span>
 <span class="task-row-meta">
 <span class="conversation-projects">
-<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span> · <span class="conversation-live">Idle</span>
+<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span>
 </span>
 </button>
 <span class="conversation-row-actions" data-count="1">
@@ -485,7 +483,7 @@ exports[`a window on one host > lists conversations by none as before 1`] = `
 </span>
 <span class="task-row-meta">
 <span class="conversation-projects">
-<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span> · <span class="conversation-live">Idle</span>
+<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span>
 </span>
 </button>
 <span class="conversation-row-actions" data-count="1">
@@ -506,12 +504,27 @@ exports[`a window on one host > lists conversations by none as before 1`] = `
 </span>
 <span class="conversation-trailing">
 <span class="conversation-trailing-top">
+<span class="conversation-standing conversation-standing-short" data-glyph="unseen" title="New reply">
+<span class="conversation-standing-icon" aria-hidden="true">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+</span>
+<span class="conversation-standing-word">New reply</span>
+</span>
 <span class="conversation-age" title="12/23/2026, 3:57:00 AM">3m</span>
 </span>
 </span>
 <span class="task-row-meta">
-<span class="conversation-row-origin" title="Forked from “Root”">Forked from “Root”</span> · <span class="conversation-projects">
-<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span> · <span class="conversation-live">Idle</span>
+<span class="conversation-standing" data-glyph="unseen">
+<span class="conversation-standing-icon" aria-hidden="true">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+</span>
+<span class="conversation-standing-word">New reply</span>
+</span>
+<span class="meta-dot" aria-hidden="true"> · </span>
+<span class="conversation-row-origin" title="Forked from “Root”">Forked from “Root”</span>
+<span class="meta-dot" aria-hidden="true"> · </span>
+<span class="conversation-projects">
+<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span>
 </span>
 </button>
 <span class="conversation-row-actions" data-count="1">
@@ -532,12 +545,25 @@ exports[`a window on one host > lists conversations by none as before 1`] = `
 </span>
 <span class="conversation-trailing">
 <span class="conversation-trailing-top">
+<span class="conversation-standing conversation-standing-short" data-glyph="awaiting" title="Awaiting approval">
+<span class="conversation-standing-icon" aria-hidden="true">
+<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+</span>
+<span class="conversation-standing-word">Awaiting approval</span>
+</span>
 <span class="conversation-age" title="12/23/2026, 3:56:00 AM">4m</span>
 </span>
 </span>
 <span class="task-row-meta">
+<span class="conversation-standing" data-glyph="awaiting">
+<span class="conversation-standing-icon" aria-hidden="true">
+<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+</span>
+<span class="conversation-standing-word">Awaiting approval</span>
+</span>
+<span class="meta-dot" aria-hidden="true"> · </span>
 <span class="conversation-projects">
-<span class="project-icon" data-project-color="red" data-wide="true" aria-hidden="true">OT</span>other, app</span> · <span class="conversation-live" data-state="awaiting">Awaiting approval</span>
+<span class="project-icon" data-project-color="red" data-wide="true" aria-hidden="true">OT</span>other, app</span>
 </span>
 </button>
 <span class="conversation-row-actions" data-count="1">
@@ -560,7 +586,7 @@ exports[`a window on one host > lists conversations by none as before 1`] = `
 </span>
 </span>
 <span class="task-row-meta">
-<span class="conversation-projects">No project</span> · <span class="conversation-live">Idle</span>
+<span class="conversation-projects">No project</span>
 </span>
 </button>
 <span class="conversation-row-actions" data-count="1">
@@ -575,9 +601,6 @@ exports[`a window on one host > lists conversations by none as before 1`] = `
 <img class="agent-avatar" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22b%22%20gradientUnits%3D%22userSpaceOnUse%22%20cx%3D%2224%22%20cy%3D%2218%22%20r%3D%2250%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23ffb9d5%22%2F%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%23ff7fb2%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23c7638b%22%2F%3E%3C%2FradialGradient%3E%3CradialGradient%20id%3D%22h%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23fff%22%20stop-opacity%3D%22.85%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23fff%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3C%2Fdefs%3E%3Crect%20x%3D%2210%22%20y%3D%2211%22%20width%3D%228%22%20height%3D%2218%22%20rx%3D%224%22%20fill%3D%22url(%23b)%22%2F%3E%3Crect%20x%3D%2220%22%20y%3D%228%22%20width%3D%226%22%20height%3D%2215%22%20rx%3D%223%22%20fill%3D%22url(%23b)%22%2F%3E%3Cg%20transform%3D%22translate(64%200)%20scale(-1%201)%22%3E%3Crect%20x%3D%2210%22%20y%3D%2211%22%20width%3D%228%22%20height%3D%2218%22%20rx%3D%224%22%20fill%3D%22url(%23b)%22%2F%3E%3Crect%20x%3D%2220%22%20y%3D%228%22%20width%3D%226%22%20height%3D%2215%22%20rx%3D%223%22%20fill%3D%22url(%23b)%22%2F%3E%3C%2Fg%3E%3Crect%20x%3D%222%22%20y%3D%2227%22%20width%3D%2210%22%20height%3D%2218%22%20rx%3D%225%22%20fill%3D%22%23c7638b%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%2230%22%20width%3D%222%22%20height%3D%228%22%20rx%3D%221%22%20fill%3D%22%23ffb9d5%22%2F%3E%3Cg%20transform%3D%22translate(64%200)%20scale(-1%201)%22%3E%3Crect%20x%3D%222%22%20y%3D%2227%22%20width%3D%2210%22%20height%3D%2218%22%20rx%3D%225%22%20fill%3D%22%23c7638b%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%2230%22%20width%3D%222%22%20height%3D%228%22%20rx%3D%221%22%20fill%3D%22%23ffb9d5%22%2F%3E%3C%2Fg%3E%3Crect%20x%3D%226%22%20y%3D%2216%22%20width%3D%2252%22%20height%3D%2239%22%20rx%3D%2217%22%20fill%3D%22url(%23b)%22%2F%3E%3Cpath%20d%3D%22M13%2023Q16%2019%2024%2019%22%20stroke%3D%22%23ffb9d5%22%20stroke-width%3D%222%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2223%22%20width%3D%2244%22%20height%3D%2227%22%20rx%3D%2213%22%20fill%3D%22%23ffb9d5%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2222%22%20width%3D%2244%22%20height%3D%2227%22%20rx%3D%2213%22%20fill%3D%22%23c7638b%22%2F%3E%3Crect%20x%3D%2211%22%20y%3D%2223%22%20width%3D%2242%22%20height%3D%2224%22%20rx%3D%2212%22%20fill%3D%22%23141729%22%2F%3E%3Cpath%20d%3D%22M16%2029Q18%2026%2023%2026%22%20stroke%3D%22%2340435b%22%20stroke-width%3D%221.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Crect%20x%3D%2218%22%20y%3D%2232%22%20width%3D%2211%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23ffb9d5%22%2F%3E%3Cg%20transform%3D%22translate(64%200)%20scale(-1%201)%22%3E%3Crect%20x%3D%2218%22%20y%3D%2232%22%20width%3D%2211%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23ffb9d5%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" alt="" draggable="false"/>
 </span>
 <span class="conversation-row-title">
-<span class="conversation-identity" title="Reviewer" aria-label="Agent: Reviewer">
-<span class="conversation-identity-name">Reviewer</span>
-</span>
 <span class="task-row-title">As reviewer</span>
 </span>
 <span class="conversation-trailing">
@@ -585,12 +608,9 @@ exports[`a window on one host > lists conversations by none as before 1`] = `
 <span class="conversation-age" title="12/23/2026, 3:52:00 AM">8m</span>
 </span>
 </span>
-<span class="task-row-meta">
-<span class="conversation-agent" role="img" aria-label="Claude Code" title="Claude Code">
-<svg class="agent-mark agent-mark-claude" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-</span>
+<span class="task-row-meta">Reviewer<span class="meta-dot" aria-hidden="true"> · </span>
 <span class="conversation-projects">
-<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span> · <span class="conversation-live">Idle</span>
+<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span>
 </span>
 </button>
 <span class="conversation-row-actions" data-count="1">
@@ -614,7 +634,7 @@ exports[`a window on one host > lists conversations by none as before 1`] = `
 </span>
 <span class="task-row-meta">
 <span class="conversation-projects">
-<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span> · <span class="conversation-live">Idle</span>
+<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span>
 </span>
 </button>
 <span class="conversation-row-actions" data-count="1">
@@ -638,7 +658,7 @@ exports[`a window on one host > lists conversations by none as before 1`] = `
 </span>
 <span class="task-row-meta">
 <span class="conversation-projects">
-<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span> · <span class="conversation-live">Idle</span>
+<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span>
 </span>
 </button>
 <span class="conversation-row-actions" data-count="1">
@@ -662,7 +682,7 @@ exports[`a window on one host > lists conversations by none as before 1`] = `
 </span>
 <span class="task-row-meta">
 <span class="conversation-projects">
-<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span> · <span class="conversation-live">Idle</span>
+<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span>
 </span>
 </button>
 <span class="conversation-row-actions" data-count="1">
@@ -686,7 +706,7 @@ exports[`a window on one host > lists conversations by none as before 1`] = `
 </span>
 <span class="task-row-meta">
 <span class="conversation-projects">
-<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span> · <span class="conversation-live">Idle</span>
+<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span>
 </span>
 </button>
 <span class="conversation-row-actions" data-count="1">
@@ -710,7 +730,7 @@ exports[`a window on one host > lists conversations by none as before 1`] = `
 </span>
 <span class="task-row-meta">
 <span class="conversation-projects">
-<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span> · <span class="conversation-live">Idle</span>
+<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span>
 </span>
 </button>
 <span class="conversation-row-actions" data-count="1">
@@ -734,7 +754,7 @@ exports[`a window on one host > lists conversations by none as before 1`] = `
 </span>
 <span class="task-row-meta">
 <span class="conversation-projects">
-<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span> · <span class="conversation-live">Idle</span>
+<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span>
 </span>
 </button>
 <span class="conversation-row-actions" data-count="1">
@@ -758,7 +778,7 @@ exports[`a window on one host > lists conversations by none as before 1`] = `
 </span>
 <span class="task-row-meta">
 <span class="conversation-projects">
-<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span> · <span class="conversation-live">Idle</span>
+<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span>
 </span>
 </button>
 <span class="conversation-row-actions" data-count="1">
@@ -782,7 +802,7 @@ exports[`a window on one host > lists conversations by none as before 1`] = `
 </span>
 <span class="task-row-meta">
 <span class="conversation-projects">
-<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span> · <span class="conversation-live">Idle</span>
+<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span>
 </span>
 </button>
 <span class="conversation-row-actions" data-count="1">
@@ -806,7 +826,7 @@ exports[`a window on one host > lists conversations by none as before 1`] = `
 </span>
 <span class="task-row-meta">
 <span class="conversation-projects">
-<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span> · <span class="conversation-live">Idle</span>
+<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span>
 </span>
 </button>
 <span class="conversation-row-actions" data-count="1">
@@ -824,8 +844,8 @@ exports[`a window on one host > lists conversations by none as before 1`] = `
 <span class="conversation-age" title="1/1/1970, 12:00:00 AM">20810d</span>
 <span class="task-row-meta">
 <span class="discussion-marks">
-</span>No project · <span class="conversation-live">Your turn</span>
 </span>
+<span class="conversation-live">Your turn</span> · No project</span>
 </button>
 <span class="conversation-row-actions" data-count="1">
 <button type="button" class="icon-button conversation-row-action" data-kind="pin" aria-label="Pin" title="Pin">
@@ -844,9 +864,7 @@ exports[`a window on one host > lists conversations by project as before 1`] = `
 <h2 class="sidebar-section-title">
 <span class="sidebar-section-icon">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-</span>
-<span>Chats</span>
-<span class="count">15</span>
+</span>Chats<span class="count">15</span>
 </h2>
 <button type="button" class="icon-button sidebar-tool sidebar-search-toggle" aria-label="Search chats" aria-pressed="false" data-tooltip="Search chats">
 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -886,7 +904,7 @@ exports[`a window on one host > lists conversations by project as before 1`] = `
 </span>
 <span class="task-row-meta">
 <span class="conversation-projects">
-<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span> · <span class="conversation-live">Idle</span>
+<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span>
 </span>
 </button>
 <span class="conversation-row-actions" data-count="1">
@@ -931,9 +949,7 @@ exports[`a window on one host > lists conversations by project as before 1`] = `
 </span>
 </span>
 </span>
-<span class="task-row-meta">
-<span class="conversation-live">Idle</span>
-</span>
+<span class="task-row-meta">Claude Code</span>
 </button>
 <span class="conversation-row-actions" data-count="1" data-with-fold="true">
 <button type="button" class="icon-button conversation-row-action" data-kind="archive" aria-label="Archive" title="Archive">
@@ -956,9 +972,7 @@ exports[`a window on one host > lists conversations by project as before 1`] = `
 <span class="conversation-age" title="12/23/2026, 3:58:00 AM">2m</span>
 </span>
 </span>
-<span class="task-row-meta">
-<span class="conversation-live">Idle</span>
-</span>
+<span class="task-row-meta">Claude Code</span>
 </button>
 </li>
 <li class="conversation-family-child">
@@ -974,11 +988,22 @@ exports[`a window on one host > lists conversations by project as before 1`] = `
 </span>
 <span class="conversation-trailing">
 <span class="conversation-trailing-top">
+<span class="conversation-standing conversation-standing-short" data-glyph="unseen" title="New reply">
+<span class="conversation-standing-icon" aria-hidden="true">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+</span>
+<span class="conversation-standing-word">New reply</span>
+</span>
 <span class="conversation-age" title="12/23/2026, 3:57:00 AM">3m</span>
 </span>
 </span>
 <span class="task-row-meta">
-<span class="conversation-live">Idle</span>
+<span class="conversation-standing" data-glyph="unseen">
+<span class="conversation-standing-icon" aria-hidden="true">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+</span>
+<span class="conversation-standing-word">New reply</span>
+</span>
 </span>
 </button>
 <span class="conversation-row-actions" data-count="1">
@@ -993,9 +1018,6 @@ exports[`a window on one host > lists conversations by project as before 1`] = `
 <img class="agent-avatar" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22b%22%20gradientUnits%3D%22userSpaceOnUse%22%20cx%3D%2224%22%20cy%3D%2218%22%20r%3D%2250%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23ffb9d5%22%2F%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%23ff7fb2%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23c7638b%22%2F%3E%3C%2FradialGradient%3E%3CradialGradient%20id%3D%22h%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23fff%22%20stop-opacity%3D%22.85%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23fff%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3C%2Fdefs%3E%3Crect%20x%3D%2210%22%20y%3D%2211%22%20width%3D%228%22%20height%3D%2218%22%20rx%3D%224%22%20fill%3D%22url(%23b)%22%2F%3E%3Crect%20x%3D%2220%22%20y%3D%228%22%20width%3D%226%22%20height%3D%2215%22%20rx%3D%223%22%20fill%3D%22url(%23b)%22%2F%3E%3Cg%20transform%3D%22translate(64%200)%20scale(-1%201)%22%3E%3Crect%20x%3D%2210%22%20y%3D%2211%22%20width%3D%228%22%20height%3D%2218%22%20rx%3D%224%22%20fill%3D%22url(%23b)%22%2F%3E%3Crect%20x%3D%2220%22%20y%3D%228%22%20width%3D%226%22%20height%3D%2215%22%20rx%3D%223%22%20fill%3D%22url(%23b)%22%2F%3E%3C%2Fg%3E%3Crect%20x%3D%222%22%20y%3D%2227%22%20width%3D%2210%22%20height%3D%2218%22%20rx%3D%225%22%20fill%3D%22%23c7638b%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%2230%22%20width%3D%222%22%20height%3D%228%22%20rx%3D%221%22%20fill%3D%22%23ffb9d5%22%2F%3E%3Cg%20transform%3D%22translate(64%200)%20scale(-1%201)%22%3E%3Crect%20x%3D%222%22%20y%3D%2227%22%20width%3D%2210%22%20height%3D%2218%22%20rx%3D%225%22%20fill%3D%22%23c7638b%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%2230%22%20width%3D%222%22%20height%3D%228%22%20rx%3D%221%22%20fill%3D%22%23ffb9d5%22%2F%3E%3C%2Fg%3E%3Crect%20x%3D%226%22%20y%3D%2216%22%20width%3D%2252%22%20height%3D%2239%22%20rx%3D%2217%22%20fill%3D%22url(%23b)%22%2F%3E%3Cpath%20d%3D%22M13%2023Q16%2019%2024%2019%22%20stroke%3D%22%23ffb9d5%22%20stroke-width%3D%222%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2223%22%20width%3D%2244%22%20height%3D%2227%22%20rx%3D%2213%22%20fill%3D%22%23ffb9d5%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2222%22%20width%3D%2244%22%20height%3D%2227%22%20rx%3D%2213%22%20fill%3D%22%23c7638b%22%2F%3E%3Crect%20x%3D%2211%22%20y%3D%2223%22%20width%3D%2242%22%20height%3D%2224%22%20rx%3D%2212%22%20fill%3D%22%23141729%22%2F%3E%3Cpath%20d%3D%22M16%2029Q18%2026%2023%2026%22%20stroke%3D%22%2340435b%22%20stroke-width%3D%221.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Crect%20x%3D%2218%22%20y%3D%2232%22%20width%3D%2211%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23ffb9d5%22%2F%3E%3Cg%20transform%3D%22translate(64%200)%20scale(-1%201)%22%3E%3Crect%20x%3D%2218%22%20y%3D%2232%22%20width%3D%2211%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23ffb9d5%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" alt="" draggable="false"/>
 </span>
 <span class="conversation-row-title">
-<span class="conversation-identity" title="Reviewer" aria-label="Agent: Reviewer">
-<span class="conversation-identity-name">Reviewer</span>
-</span>
 <span class="task-row-title">As reviewer</span>
 </span>
 <span class="conversation-trailing">
@@ -1003,12 +1025,7 @@ exports[`a window on one host > lists conversations by project as before 1`] = `
 <span class="conversation-age" title="12/23/2026, 3:52:00 AM">8m</span>
 </span>
 </span>
-<span class="task-row-meta">
-<span class="conversation-agent" role="img" aria-label="Claude Code" title="Claude Code">
-<svg class="agent-mark agent-mark-claude" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-</span>
-<span class="conversation-live">Idle</span>
-</span>
+<span class="task-row-meta">Reviewer</span>
 </button>
 <span class="conversation-row-actions" data-count="1">
 <button type="button" class="icon-button conversation-row-action" data-kind="archive" aria-label="Archive" title="Archive">
@@ -1029,9 +1046,7 @@ exports[`a window on one host > lists conversations by project as before 1`] = `
 <span class="conversation-age" title="12/23/2026, 3:40:00 AM">20m</span>
 </span>
 </span>
-<span class="task-row-meta">
-<span class="conversation-live">Idle</span>
-</span>
+<span class="task-row-meta">Codex</span>
 </button>
 <span class="conversation-row-actions" data-count="1">
 <button type="button" class="icon-button conversation-row-action" data-kind="archive" aria-label="Archive" title="Archive">
@@ -1052,9 +1067,7 @@ exports[`a window on one host > lists conversations by project as before 1`] = `
 <span class="conversation-age" title="12/23/2026, 3:39:00 AM">21m</span>
 </span>
 </span>
-<span class="task-row-meta">
-<span class="conversation-live">Idle</span>
-</span>
+<span class="task-row-meta">Codex</span>
 </button>
 <span class="conversation-row-actions" data-count="1">
 <button type="button" class="icon-button conversation-row-action" data-kind="archive" aria-label="Archive" title="Archive">
@@ -1075,9 +1088,7 @@ exports[`a window on one host > lists conversations by project as before 1`] = `
 <span class="conversation-age" title="12/23/2026, 3:38:00 AM">22m</span>
 </span>
 </span>
-<span class="task-row-meta">
-<span class="conversation-live">Idle</span>
-</span>
+<span class="task-row-meta">Codex</span>
 </button>
 <span class="conversation-row-actions" data-count="1">
 <button type="button" class="icon-button conversation-row-action" data-kind="archive" aria-label="Archive" title="Archive">
@@ -1098,9 +1109,7 @@ exports[`a window on one host > lists conversations by project as before 1`] = `
 <span class="conversation-age" title="12/23/2026, 3:37:00 AM">23m</span>
 </span>
 </span>
-<span class="task-row-meta">
-<span class="conversation-live">Idle</span>
-</span>
+<span class="task-row-meta">Codex</span>
 </button>
 <span class="conversation-row-actions" data-count="1">
 <button type="button" class="icon-button conversation-row-action" data-kind="archive" aria-label="Archive" title="Archive">
@@ -1141,11 +1150,24 @@ exports[`a window on one host > lists conversations by project as before 1`] = `
 </span>
 <span class="conversation-trailing">
 <span class="conversation-trailing-top">
+<span class="conversation-standing conversation-standing-short" data-glyph="awaiting" title="Awaiting approval">
+<span class="conversation-standing-icon" aria-hidden="true">
+<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+</span>
+<span class="conversation-standing-word">Awaiting approval</span>
+</span>
 <span class="conversation-age" title="12/23/2026, 3:56:00 AM">4m</span>
 </span>
 </span>
 <span class="task-row-meta">
-<span class="conversation-projects">+app</span> · <span class="conversation-live" data-state="awaiting">Awaiting approval</span>
+<span class="conversation-standing" data-glyph="awaiting">
+<span class="conversation-standing-icon" aria-hidden="true">
+<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+</span>
+<span class="conversation-standing-word">Awaiting approval</span>
+</span>
+<span class="meta-dot" aria-hidden="true"> · </span>
+<span class="conversation-projects">+app</span>
 </span>
 </button>
 <span class="conversation-row-actions" data-count="1">
@@ -1181,9 +1203,7 @@ exports[`a window on one host > lists conversations by project as before 1`] = `
 <span class="conversation-age" title="12/23/2026, 3:53:00 AM">7m</span>
 </span>
 </span>
-<span class="task-row-meta">
-<span class="conversation-live">Idle</span>
-</span>
+<span class="task-row-meta">Claude Code</span>
 </button>
 <span class="conversation-row-actions" data-count="1">
 <button type="button" class="icon-button conversation-row-action" data-kind="archive" aria-label="Archive" title="Archive">
@@ -1222,9 +1242,7 @@ exports[`a window on one host > lists them in the order set by hand, with archiv
 <h2 class="sidebar-section-title">
 <span class="sidebar-section-icon">
 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-</span>
-<span>Chats</span>
-<span class="count">15</span>
+</span>Chats<span class="count">15</span>
 </h2>
 <button type="button" class="icon-button sidebar-tool sidebar-search-toggle" aria-label="Search chats" aria-pressed="false" data-tooltip="Search chats">
 <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1276,7 +1294,7 @@ exports[`a window on one host > lists them in the order set by hand, with archiv
 </button>
 <ul class="pinned-agent-items" aria-label="Reviewer’s conversations">
 <li>
-<button type="button" class="task-row conversation-row" data-conversation-id="00000008-0000-4000-8000-000000000000" aria-current="false" draggable="true">
+<button type="button" class="task-row conversation-row" data-conversation-id="00000008-0000-4000-8000-000000000000" data-under-agent="true" aria-current="false" draggable="true">
 <span class="agent-status-mark" data-glyph="idle" role="img" aria-label="Reviewer · Idle" title="Send a message to continue">
 <img class="agent-avatar" src="data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Cdefs%3E%3CradialGradient%20id%3D%22b%22%20gradientUnits%3D%22userSpaceOnUse%22%20cx%3D%2224%22%20cy%3D%2218%22%20r%3D%2250%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23ffb9d5%22%2F%3E%3Cstop%20offset%3D%22.55%22%20stop-color%3D%22%23ff7fb2%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23c7638b%22%2F%3E%3C%2FradialGradient%3E%3CradialGradient%20id%3D%22h%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%23fff%22%20stop-opacity%3D%22.85%22%2F%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%23fff%22%20stop-opacity%3D%220%22%2F%3E%3C%2FradialGradient%3E%3C%2Fdefs%3E%3Crect%20x%3D%2210%22%20y%3D%2211%22%20width%3D%228%22%20height%3D%2218%22%20rx%3D%224%22%20fill%3D%22url(%23b)%22%2F%3E%3Crect%20x%3D%2220%22%20y%3D%228%22%20width%3D%226%22%20height%3D%2215%22%20rx%3D%223%22%20fill%3D%22url(%23b)%22%2F%3E%3Cg%20transform%3D%22translate(64%200)%20scale(-1%201)%22%3E%3Crect%20x%3D%2210%22%20y%3D%2211%22%20width%3D%228%22%20height%3D%2218%22%20rx%3D%224%22%20fill%3D%22url(%23b)%22%2F%3E%3Crect%20x%3D%2220%22%20y%3D%228%22%20width%3D%226%22%20height%3D%2215%22%20rx%3D%223%22%20fill%3D%22url(%23b)%22%2F%3E%3C%2Fg%3E%3Crect%20x%3D%222%22%20y%3D%2227%22%20width%3D%2210%22%20height%3D%2218%22%20rx%3D%225%22%20fill%3D%22%23c7638b%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%2230%22%20width%3D%222%22%20height%3D%228%22%20rx%3D%221%22%20fill%3D%22%23ffb9d5%22%2F%3E%3Cg%20transform%3D%22translate(64%200)%20scale(-1%201)%22%3E%3Crect%20x%3D%222%22%20y%3D%2227%22%20width%3D%2210%22%20height%3D%2218%22%20rx%3D%225%22%20fill%3D%22%23c7638b%22%2F%3E%3Crect%20x%3D%223%22%20y%3D%2230%22%20width%3D%222%22%20height%3D%228%22%20rx%3D%221%22%20fill%3D%22%23ffb9d5%22%2F%3E%3C%2Fg%3E%3Crect%20x%3D%226%22%20y%3D%2216%22%20width%3D%2252%22%20height%3D%2239%22%20rx%3D%2217%22%20fill%3D%22url(%23b)%22%2F%3E%3Cpath%20d%3D%22M13%2023Q16%2019%2024%2019%22%20stroke%3D%22%23ffb9d5%22%20stroke-width%3D%222%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2223%22%20width%3D%2244%22%20height%3D%2227%22%20rx%3D%2213%22%20fill%3D%22%23ffb9d5%22%2F%3E%3Crect%20x%3D%2210%22%20y%3D%2222%22%20width%3D%2244%22%20height%3D%2227%22%20rx%3D%2213%22%20fill%3D%22%23c7638b%22%2F%3E%3Crect%20x%3D%2211%22%20y%3D%2223%22%20width%3D%2242%22%20height%3D%2224%22%20rx%3D%2212%22%20fill%3D%22%23141729%22%2F%3E%3Cpath%20d%3D%22M16%2029Q18%2026%2023%2026%22%20stroke%3D%22%2340435b%22%20stroke-width%3D%221.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%2F%3E%3Crect%20x%3D%2218%22%20y%3D%2232%22%20width%3D%2211%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23ffb9d5%22%2F%3E%3Cg%20transform%3D%22translate(64%200)%20scale(-1%201)%22%3E%3Crect%20x%3D%2218%22%20y%3D%2232%22%20width%3D%2211%22%20height%3D%226%22%20rx%3D%222%22%20fill%3D%22%23ffb9d5%22%2F%3E%3C%2Fg%3E%3C%2Fsvg%3E" alt="" draggable="false"/>
 </span>
@@ -1289,11 +1307,8 @@ exports[`a window on one host > lists them in the order set by hand, with archiv
 </span>
 </span>
 <span class="task-row-meta">
-<span class="conversation-agent" role="img" aria-label="Claude Code" title="Claude Code">
-<svg class="agent-mark agent-mark-claude" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
-</span>
 <span class="conversation-projects">
-<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span> · <span class="conversation-live">Idle</span>
+<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span>
 </span>
 </button>
 <span class="conversation-row-actions" data-count="1">
@@ -1333,7 +1348,7 @@ exports[`a window on one host > lists them in the order set by hand, with archiv
 </span>
 <span class="task-row-meta">
 <span class="conversation-projects">
-<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span> · <span class="conversation-live">Idle</span>
+<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span>
 </span>
 </button>
 <span class="conversation-row-actions" data-count="1">
@@ -1393,9 +1408,7 @@ exports[`a window on one host > lists them in the order set by hand, with archiv
 <span class="conversation-age" title="12/23/2026, 3:40:00 AM">20m</span>
 </span>
 </span>
-<span class="task-row-meta">
-<span class="conversation-live">Idle</span>
-</span>
+<span class="task-row-meta">Codex</span>
 </button>
 <span class="conversation-row-actions" data-count="1">
 <button type="button" class="icon-button conversation-row-action" data-kind="archive" aria-label="Archive" title="Archive">
@@ -1416,9 +1429,7 @@ exports[`a window on one host > lists them in the order set by hand, with archiv
 <span class="conversation-age" title="12/23/2026, 3:39:00 AM">21m</span>
 </span>
 </span>
-<span class="task-row-meta">
-<span class="conversation-live">Idle</span>
-</span>
+<span class="task-row-meta">Codex</span>
 </button>
 <span class="conversation-row-actions" data-count="1">
 <button type="button" class="icon-button conversation-row-action" data-kind="archive" aria-label="Archive" title="Archive">
@@ -1439,9 +1450,7 @@ exports[`a window on one host > lists them in the order set by hand, with archiv
 <span class="conversation-age" title="12/23/2026, 3:38:00 AM">22m</span>
 </span>
 </span>
-<span class="task-row-meta">
-<span class="conversation-live">Idle</span>
-</span>
+<span class="task-row-meta">Codex</span>
 </button>
 <span class="conversation-row-actions" data-count="1">
 <button type="button" class="icon-button conversation-row-action" data-kind="archive" aria-label="Archive" title="Archive">
@@ -1462,9 +1471,7 @@ exports[`a window on one host > lists them in the order set by hand, with archiv
 <span class="conversation-age" title="12/23/2026, 3:37:00 AM">23m</span>
 </span>
 </span>
-<span class="task-row-meta">
-<span class="conversation-live">Idle</span>
-</span>
+<span class="task-row-meta">Codex</span>
 </button>
 <span class="conversation-row-actions" data-count="1">
 <button type="button" class="icon-button conversation-row-action" data-kind="archive" aria-label="Archive" title="Archive">
@@ -1485,9 +1492,7 @@ exports[`a window on one host > lists them in the order set by hand, with archiv
 <span class="conversation-age" title="12/23/2026, 3:36:00 AM">24m</span>
 </span>
 </span>
-<span class="task-row-meta">
-<span class="conversation-live">Idle</span>
-</span>
+<span class="task-row-meta">Codex</span>
 </button>
 <span class="conversation-row-actions" data-count="1">
 <button type="button" class="icon-button conversation-row-action" data-kind="archive" aria-label="Archive" title="Archive">
@@ -1508,9 +1513,7 @@ exports[`a window on one host > lists them in the order set by hand, with archiv
 <span class="conversation-age" title="12/23/2026, 3:34:00 AM">26m</span>
 </span>
 </span>
-<span class="task-row-meta">
-<span class="conversation-live">Idle</span>
-</span>
+<span class="task-row-meta">Codex</span>
 </button>
 <span class="conversation-row-actions" data-count="1">
 <button type="button" class="icon-button conversation-row-action" data-kind="archive" aria-label="Archive" title="Archive">
@@ -1537,9 +1540,7 @@ exports[`a window on one host > lists them in the order set by hand, with archiv
 </span>
 </span>
 </span>
-<span class="task-row-meta">
-<span class="conversation-live">Idle</span>
-</span>
+<span class="task-row-meta">Claude Code</span>
 </button>
 <span class="conversation-row-actions" data-count="1" data-with-fold="true">
 <button type="button" class="icon-button conversation-row-action" data-kind="archive" aria-label="Archive" title="Archive">
@@ -1562,9 +1563,7 @@ exports[`a window on one host > lists them in the order set by hand, with archiv
 <span class="conversation-age" title="12/23/2026, 3:58:00 AM">2m</span>
 </span>
 </span>
-<span class="task-row-meta">
-<span class="conversation-live">Idle</span>
-</span>
+<span class="task-row-meta">Claude Code</span>
 </button>
 </li>
 <li class="conversation-family-child">
@@ -1580,11 +1579,22 @@ exports[`a window on one host > lists them in the order set by hand, with archiv
 </span>
 <span class="conversation-trailing">
 <span class="conversation-trailing-top">
+<span class="conversation-standing conversation-standing-short" data-glyph="unseen" title="New reply">
+<span class="conversation-standing-icon" aria-hidden="true">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+</span>
+<span class="conversation-standing-word">New reply</span>
+</span>
 <span class="conversation-age" title="12/23/2026, 3:57:00 AM">3m</span>
 </span>
 </span>
 <span class="task-row-meta">
-<span class="conversation-live">Idle</span>
+<span class="conversation-standing" data-glyph="unseen">
+<span class="conversation-standing-icon" aria-hidden="true">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+</span>
+<span class="conversation-standing-word">New reply</span>
+</span>
 </span>
 </button>
 <span class="conversation-row-actions" data-count="1">
@@ -1624,9 +1634,7 @@ exports[`a window on one host > lists them in the order set by hand, with archiv
 <span class="conversation-age" title="12/23/2026, 3:53:00 AM">7m</span>
 </span>
 </span>
-<span class="task-row-meta">
-<span class="conversation-live">Idle</span>
-</span>
+<span class="task-row-meta">Claude Code</span>
 </button>
 <span class="conversation-row-actions" data-count="1">
 <button type="button" class="icon-button conversation-row-action" data-kind="archive" aria-label="Archive" title="Archive">
@@ -1680,7 +1688,7 @@ exports[`a window on one host > lists them in the order set by hand, with archiv
 </span>
 <span class="task-row-meta">
 <span class="conversation-projects">
-<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span> · <span class="conversation-live">Idle</span>
+<span class="project-icon" data-project-color="pink" data-wide="true" aria-hidden="true">AP</span>app</span>
 </span>
 </button>
 <span class="conversation-row-actions" data-count="1">

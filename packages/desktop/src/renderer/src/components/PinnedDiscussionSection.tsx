@@ -31,13 +31,14 @@ const GLYPH = { awaiting: 'awaiting', working: 'running', done: 'done', idle: 'i
 
 // The 群聊 section under the agents: each pinned group chat a row that opens it. discussions: as
 // pinned-discussion-items arranged them; current: the group chat in front.
-export function PinnedDiscussionSection({ discussions, searching, current, now, markOf = () => null, interrupted = () => false }: {
+export function PinnedDiscussionSection({ discussions, searching, current, now, markOf = () => null, interrupted = () => false, tree = true }: {
   discussions: readonly Discussion[]
   searching: boolean
   current: string | null
   now: number
   markOf?: (host: HostKey) => RowMark
   interrupted?: (host: HostKey) => boolean
+  tree?: boolean
 }) {
   const foldedIn = useGroupFolds()
   const front = useFrontHost()
@@ -54,7 +55,7 @@ export function PinnedDiscussionSection({ discussions, searching, current, now, 
     setMenu({ discussion, at: menuPoint(event) })
   }
   const label = t('PinnedDiscussionSection.title')
-  return <section className="conversation-group pinned-discussion-section" data-tree="" aria-label={label}>
+  return <section className="conversation-group pinned-discussion-section" data-tree={tree ? '' : undefined} aria-label={label}>
     <h3 className="conversation-group-title">
       <button type="button" className="conversation-group-fold" aria-expanded={!folded} onClick={toggle}>
         <span className="conversation-group-mark"><GroupChatIcon /></span>

@@ -1,6 +1,6 @@
 import { useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { MAX_AGENT_GROUP_NAME, agentGroupNameTaken, sortAgentGroups, type AgentGroup, type AgentProfile } from '@antumi/protocol'
-import { ALL_GROUPS, UNGROUPED, groupCounts, type GroupFilter } from '../agent-groups'
+import { ALL_GROUPS, UNGROUPED, agentGroupsWithTones, groupCounts, type GroupFilter } from '../agent-groups'
 import { askConfirm } from '../confirm-dialog'
 import { perform, useCore, useHostKey } from '../core-store'
 import { t } from '../i18n'
@@ -96,10 +96,10 @@ export function AgentGroupBar({ items, everything, filter, onFilter, end }: { it
   return <div className="agent-group-bar">
     <div className="agent-group-chips" role="group" aria-label={t('AgentGroups.groups')}>
       <Chip pressed={filter === ALL_GROUPS} count={items.length} onClick={() => onFilter(ALL_GROUPS)}>{t('AgentGroups.all')}</Chip>
-      {groups.map((group, index) => renaming === group.id
+      {agentGroupsWithTones(groups).map(({ group, tone }) => renaming === group.id
         ? <GroupNameField key={group.id} group={group} onSaved={() => setRenaming(null)} onCancel={() => setRenaming(null)} />
         : <span key={group.id} className="agent-group-chip-wrap">
-          <Chip tone={index % 5} pressed={filter === group.id} count={counts.byGroup[group.id] ?? 0} onClick={() => onFilter(group.id)} onContextMenu={(event) => { event.preventDefault(); onFilter(group.id); open(group, menuPoint(event), null) }}>{group.name}</Chip>
+          <Chip tone={tone} pressed={filter === group.id} count={counts.byGroup[group.id] ?? 0} onClick={() => onFilter(group.id)} onContextMenu={(event) => { event.preventDefault(); onFilter(group.id); open(group, menuPoint(event), null) }}>{group.name}</Chip>
           {filter === group.id && <button type="button" className="tool-button agent-group-more" aria-label={t('AgentGroups.actions')} data-tooltip={t('AgentGroups.actions')} aria-haspopup="menu" aria-expanded={menu?.group.id === group.id}
             onClick={(event) => { const trigger = event.currentTarget; if (menu) setMenu(null); else open(group, menuBelow(trigger), trigger) }}><MoreIcon /></button>}
         </span>)}

@@ -960,7 +960,7 @@ export function openConversationTarget(id: string): void {
   else selectConversation(id)
 }
 
-function openTaskMember(taskId: string, conversationId: string): void {
+export function openTaskMember(taskId: string, conversationId: string): void {
   selectTask(taskId, 'chat')
   useWindow.setState({ taskMemberConversationId: conversationId, inspectorOpen: true, taskInspectorTab: 'squad' })
 }

@@ -9,8 +9,6 @@
 /* Its rows sit in the section's own column, no list padding of their own. */
 .conversation-list .pinned-agent-items { padding: 0; }
 /* Its rows step in as a family's children do (styles.css, .conversation-family-child); one that is
-   itself a child of another of its rows steps in once more, its elbow from that row's mark. */
+   itself a child of another of its rows steps in once more. */
 .conversation-group[data-tree] .pinned-agent-items > .conversation-family-child > .conversation-row { padding-left: 43px; }
-.conversation-group[data-tree] .pinned-agent-items > .conversation-family-child > .conversation-row::after { left: 35px; }
 .conversation-list[data-density='comfortable'] .conversation-group[data-tree] .pinned-agent-items > .conversation-family-child > .conversation-row { padding-left: 55px; }
-.conversation-list[data-density='comfortable'] .conversation-group[data-tree] .pinned-agent-items > .conversation-family-child > .conversation-row::after { left: 47px; width: 7px; }
