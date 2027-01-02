@@ -324,6 +324,7 @@ const conversations = new ConversationService(
       discussions.conversationChanged(event.conversation)
       if (conversation.archivedAt != null) {
         devices.conversationEnded(conversation.id)
+        terminals.takeBack(conversation.id)
         pullRequests.watcher?.ended(conversation.taskId ?? conversation.id)
       }
       squads.conversationChanged(event.conversation)
@@ -353,6 +354,7 @@ const conversations = new ConversationService(
       workNotes?.forget(event.id)
       void browser.closeForConversation(event.id)
       devices.conversationEnded(event.id)
+      terminals.takeBack(event.id)
       // In the background: a command may take seconds to stop, and the conversation is gone already.
       void terminals.closeForConversation(event.id).catch((error: unknown) => console.error('[antumi-core] stopping a deleted conversation\'s terminals failed', error))
       void profiles.forgetCalls(event.id).catch((error: unknown) => console.error('[antumi-core] forgetting agent calls failed', error))

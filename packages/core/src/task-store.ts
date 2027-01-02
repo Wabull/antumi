@@ -807,7 +807,8 @@ export const MIGRATIONS = [
   // when its caller is taken out.
   `ALTER TABLE conversations ADD COLUMN archived_apart INTEGER NOT NULL DEFAULT 0;`,
   // The server a terminal is connected to over SSH (Terminal.ssh).
-  `ALTER TABLE terminals ADD COLUMN ssh TEXT;`
+  `ALTER TABLE terminals ADD COLUMN ssh TEXT;`,
+  `ALTER TABLE terminals ADD COLUMN shared_with TEXT;`
 ]
 
 

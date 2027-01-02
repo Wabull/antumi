@@ -3,7 +3,7 @@ import { stripAnsi } from '../../ansi-text'
 import type { ChatModelRequest, ModelTokens, WorkFailureReason } from '@antumi/protocol'
 import { createRequestDraft, finalizeRequestDraft, recordOutput, recordVisibleText, visibleOutputTokens, type RequestDraft } from '../../turn-requests'
 import { z } from 'zod'
-import { browserToolKind, MAX_WAKE_RELAYS, ChatPermissionMode, ChatServiceTier, offersServiceTier, CODEX_IMAGE_GENERATION, CODEX_IMAGE_VIEW, CONTEXT_COMPACTED, hasLeadingChatReference, imageMarker, RESERVED_MCP_SERVER_NAME, takeImageMarkers, type ChatDecision, type ChatDiff, type ChatImage, type ChatItem, type ChatModel, type ChatOption, type ChatQuestion, type ChatReference, type ChatTodo, type ChatToolStatus, type ChatTurnActivity, type ChatTurnState } from '@antumi/protocol'
+import { browserToolKind, terminalCommandOf, MAX_WAKE_RELAYS, ChatPermissionMode, ChatServiceTier, offersServiceTier, CODEX_IMAGE_GENERATION, CODEX_IMAGE_VIEW, CONTEXT_COMPACTED, hasLeadingChatReference, imageMarker, RESERVED_MCP_SERVER_NAME, takeImageMarkers, type ChatDecision, type ChatDiff, type ChatImage, type ChatItem, type ChatModel, type ChatOption, type ChatQuestion, type ChatReference, type ChatTodo, type ChatToolStatus, type ChatTurnActivity, type ChatTurnState } from '@antumi/protocol'
 import { choiceDecisions, codexAnswerAllows, codexChoiceOf, codexChoices, type CodexChoice } from '../../approval-choices'
 import { wrappedShellScript } from '../../command-rules'
 import { describeBrowserTool, showBrowserInput } from '../../browser-tools'
@@ -556,7 +556,7 @@ const McpArguments = z.record(z.string(), z.unknown()).catch({})
 export function mcpInput(raw: unknown, name: string) {
   const args = McpArguments.parse(stripImageBytes(raw))
   const browser = browserToolKind(name)
-  const first = Object.values(args).find((value) => typeof value === 'string')
+  const first = terminalCommandOf(name, args) ?? Object.values(args).find((value) => typeof value === 'string')
   const title = browser ? describeBrowserTool(browser, args) : typeof first === 'string' ? clip(first, 4000).split('\n', 1)[0]! : ''
   const input = Object.keys(args).length && (!browser || showBrowserInput(browser)) ? clipInput(name, args) : null
   return { title: clip(title, 200), input }

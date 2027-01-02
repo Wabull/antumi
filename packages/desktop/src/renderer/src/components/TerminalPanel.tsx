@@ -3,7 +3,8 @@ import { memo, useEffect, useRef, useState } from 'react'
 import type { Terminal } from '@antumi/protocol'
 import { addQuote } from '../chat-quotes'
 import { closeTerminal, openTerminal, toggleTerminalPanel, useCore, useWindowAndCore, useSshTerminalsSupported, useTerminalCommandsSupported, type CoreState, useHostKey } from '../core-store'
-import { selectTerminal, setTerminalMaximized, useWindow, type WindowState } from '../window-store'
+import { quoteTarget } from '../quote-target'
+import { selectTerminal, setTerminalMaximized, useWindow } from '../window-store'
 import { thisPanelKind } from '../panel-window-kind'
 import { hideThisPanel, quoteFromPanel } from '../panel-window-page'
 import { useOutOfReach } from '../host-links'
@@ -13,20 +14,11 @@ import { ProfileAvatar } from './AgentAvatar'
 import { AgentIcon, CloseIcon, MaximizeIcon, PlusIcon, QuoteIcon, RestoreIcon } from './icons'
 import { PanelWindowButton } from './PanelWindowButton'
 import { SessionTerminal } from './SessionTerminal'
+import { ShareTerminalButton } from './ShareTerminalMenu'
 import { SshTerminalButton } from './SshTerminalMenu'
 import { TerminalCommandsButton } from './TerminalCommandsMenu'
 import { terminalSelection } from './terminal-surface'
 import { usePanelShortcut } from '../panel-shortcuts'
-
-// Where a passage of the terminal goes: the conversation whose agent runs it, else the chat the
-// user currently has open, matching the active section (a task's included).
-export function quoteTarget(w: WindowState, state: Pick<CoreState, 'tasks'>, terminal: Terminal | undefined): string | null {
-  if (terminal?.conversationId) return terminal.conversationId
-  if (w.settingsOpen || w.marketOpen || w.overviewOpen || w.inboxOpen || w.worktreesOpen || w.routinesOpen) return null
-  if (w.section === 'conversations') return w.selectedConversationId
-  if (w.section === 'tasks') return w.selectedId ? state.tasks[w.selectedId]?.conversationId ?? null : null
-  return null
-}
 
 // What the terminal shows, as text to quote: the spaces it pads each row with dropped.
 function selectedLines(sessionId: string): string {
@@ -71,14 +63,18 @@ function QuoteSelection({ terminal, dismiss }: { terminal: Terminal; dismiss: ()
   )
 }
 
-// Finite commands show how they ended; agent terminals also show whose they are.
+// Whose agent a tab is with: the one that runs a command in it, or the one it was handed to.
+function tabOwner(terminal: Terminal): string | null {
+  return terminal.conversationId ?? terminal.sharedWith ?? null
+}
+
+// Finite commands show how they ended; terminals an agent runs or was handed also show whose it is.
 function TabLabel({ terminal, agent, profile }: { terminal: Terminal; agent: CoreState['conversations'][string]['agent'] | null; profile: CoreState['conversations'][string]['profile'] }) {
-  if (!terminal.command) return <>{terminal.title}</>
   const failed = terminal.exited && terminal.exitCode !== 0
   return (
     <>
       {terminal.ssh && <span className="terminal-tab-agent" aria-hidden="true"><HostIcon kind="ssh" /></span>}
-      {terminal.conversationId && <span className="terminal-tab-agent" aria-hidden="true">{profile ? <ProfileAvatar profile={profile} /> : <AgentIcon agent={agent} />}</span>}
+      {tabOwner(terminal) && <span className="terminal-tab-agent" aria-hidden="true">{profile ? <ProfileAvatar profile={profile} /> : <AgentIcon agent={agent} />}</span>}
       {/* Before the command, which a narrow tab cuts short. */}
       {terminal.exited && <span className="terminal-tab-exit" data-failed={failed || undefined}>{failed ? terminal.exitCode ?? t('SquadWorkPanel.ended') : '✓'}</span>}
       {terminal.title}
@@ -87,17 +83,19 @@ function TabLabel({ terminal, agent, profile }: { terminal: Terminal; agent: Cor
 }
 
 function tabTitle(terminal: Terminal, owner: string | null): string {
-  if (!terminal.command) return terminal.cwd
+  const shared = terminal.sharedWith ? `\n${t('ShareTerminal.sharedWith', { title: owner ?? t('BrowserPanel.conversation') })}` : ''
+  if (!terminal.command) return `${terminal.cwd}${shared}`
   const ended = terminal.exited ? t('TerminalPanel.ended', { value1: terminal.exitCode === null || terminal.exitCode === undefined ? '' : t('TerminalPanel.exitCode', { value1: terminal.exitCode }) }) : ''
-  if (terminal.ssh) return `${t('SshTerminalMenu.tabTitle', { server: terminal.ssh })}${ended}`
+  if (terminal.ssh) return `${t('SshTerminalMenu.tabTitle', { server: terminal.ssh })}${ended}${shared}`
   return `${terminal.conversationId ? t('TerminalPanel.agentRun', { value1: owner ?? t('BrowserPanel.conversation') }) : ''}${terminal.command}\n${terminal.cwd}${ended}`
 }
 
 // Subscribes only to this tab's owner conversation so unrelated chat updates do not re-render the panel.
 const TerminalTab = memo(function TerminalTab({ terminal, active }: { terminal: Terminal; active: boolean }) {
-  const ownerTitle = useCore((s) => (terminal.conversationId ? s.conversations[terminal.conversationId]?.title ?? null : null))
-  const ownerAgent = useCore((s) => (terminal.conversationId ? s.conversations[terminal.conversationId]?.agent ?? null : null))
-  const ownerProfile = useCore((s) => (terminal.conversationId ? s.conversations[terminal.conversationId]?.profile ?? null : null))
+  const ownerId = tabOwner(terminal)
+  const ownerTitle = useCore((s) => (ownerId ? s.conversations[ownerId]?.title ?? null : null))
+  const ownerAgent = useCore((s) => (ownerId ? s.conversations[ownerId]?.agent ?? null : null))
+  const ownerProfile = useCore((s) => (ownerId ? s.conversations[ownerId]?.profile ?? null : null))
   const away = useOutOfReach()
   return (
     <div className="panel-tab terminal-tab" data-active={active || undefined} data-agent={terminal.conversationId ? true : undefined}>
@@ -150,6 +148,7 @@ export function TerminalPanel({ windowed = false }: { windowed?: boolean }) {
           </button>
           {sshSupported && <SshTerminalButton />}
         </div>
+        <ShareTerminalButton key={active?.id} terminal={active} />
         {commandsSupported && <TerminalCommandsButton terminal={active} />}
         <PanelWindowButton kind="terminal" windowed={windowed} />
         {!windowed && (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { diffCounts, remoteLine, runHeadline, runSummary, subagentBrief, workedFor, formatTokens, elapsedText, thoughtFor, commandKeyword, toolLabel, toolIconKind, toolInputLanguage, toolDisplayStatus, commandExitCode, toolRunStatus } from './chat-tools'
+import { diffCounts, remoteLine, callLabel, runHeadline, runSummary, subagentBrief, workedFor, formatTokens, elapsedText, thoughtFor, commandKeyword, toolLabel, toolIconKind, toolInputLanguage, toolDisplayStatus, commandExitCode, toolRunStatus } from './chat-tools'
 import type { ChatItem } from '@antumi/protocol'
 
 type ToolExecution = Pick<Extract<ChatItem, { kind: 'tool' }>, 'name' | 'status' | 'execution'>
@@ -168,6 +168,22 @@ describe('remoteLine', () => {
   it('reads only calls that run a command', () => {
     expect(remoteLine({ name: 'mcp__antumi__terminal_run', title: 'ssh web "tail -f log"', input: '{"command":"…"}' })).toBe('ssh web "tail -f log"')
     expect(remoteLine({ name: 'Read', title: 'ssh web', input: null })).toBeNull()
+  })
+})
+
+describe('a command in a terminal the user handed over', () => {
+  const call = (output: string | null) => ({ name: 'mcp__antumi__terminal_type', title: 'x', input: '{"id":"x","command":"uptime"}', output })
+  const typed = '已在用户交给你的终端里敲下这条命令。\n终端：box（SSH）\n状态：停在提示符\n'
+
+  it('says where it ran, and counts as one on a server', () => {
+    expect(callLabel(call(typed))).toBe('在 box 上运行')
+    expect(remoteLine(call(typed))).toBe('uptime')
+    expect(remoteLine(call(typed.replace('（SSH）', '')))).toBeNull()
+  })
+
+  it('does not say one ran that was held back', () => {
+    expect(callLabel(call('没有敲：用户正在这个终端里输入'))).toBe('没有输入命令')
+    expect(callLabel(call(null))).toBe('在你的终端里输入')
   })
 })
 

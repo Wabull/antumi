@@ -19,9 +19,18 @@ export const Terminal = z.object({
   purpose: z.enum(['setup', 'check']).nullable().optional(),
   // The server it is connected to, as the user named it (SshDestination). Not another purpose: a
   // client that does not know a value of that list refuses every terminal with it.
-  ssh: z.string().nullable().optional()
+  ssh: z.string().nullable().optional(),
+  // The conversation the user handed a terminal of theirs to: its agent may read it and type in it
+  // until they take it back (terminals.share).
+  sharedWith: z.string().nullable().optional()
 })
 export type Terminal = z.infer<typeof Terminal>
+
+// Whether a terminal is one the user works in, theirs to hand to an agent: not an agent's own, nor a
+// command Antumi runs to its end (an installer, a sign-in).
+export function canShareTerminal(terminal: Pick<Terminal, 'conversationId' | 'command' | 'ssh' | 'exited'>): boolean {
+  return !terminal.conversationId && !terminal.exited && (terminal.command == null || terminal.ssh != null)
+}
 
 // What ssh takes as the server: an alias of ~/.ssh/config, user@host, or ssh://user@host:port. Never an option.
 export const SshDestination = z.string().min(1).max(255).regex(/^[^-\s\x00-\x1f\x7f][^\s\x00-\x1f\x7f]*$/)
@@ -59,7 +68,16 @@ export const TerminalOutput = z.object({
   // The output was longer than what came back.
   truncated: z.boolean(),
   running: z.boolean(),
-  exitCode: z.number().int().nullable()
+  exitCode: z.number().int().nullable(),
+  // Only of a terminal the user handed over: where it seems to stand, read from what it shows. At a
+  // prompt, something running, waiting for a password or code, or a program that took the whole screen.
+  shared: z.object({
+    title: z.string(),
+    ssh: z.string().nullable(),
+    state: z.enum(['prompt', 'running', 'secret', 'screen', 'ended']),
+    // The line being written, up to the cursor: which machine a nested ssh is on shows only here.
+    line: z.string()
+  }).optional()
 })
 export type TerminalOutput = z.infer<typeof TerminalOutput>
 
@@ -72,8 +90,34 @@ export const TerminalRun = z.discriminatedUnion('outcome', [
 ])
 export type TerminalRun = z.infer<typeof TerminalRun>
 
-// The tools that give an agent terminals of its own in the app's panel, by their MCP names.
-export const TERMINAL_TOOLS = ['run', 'read', 'stop'] as const
+// How typing a command in a terminal the user handed over went. Typed, with what came of it; or not
+// typed: the user is typing (busy), did something there the agent has not read yet (unseen), or the
+// terminal takes no command as it stands (held: a password, a whole-screen program, ended).
+export const TerminalTyped = z.discriminatedUnion('outcome', [
+  z.object({ outcome: z.literal('typed'), output: TerminalOutput }),
+  z.object({ outcome: z.literal('unseen'), output: TerminalOutput }),
+  z.object({ outcome: z.literal('held'), output: TerminalOutput }),
+  z.object({ outcome: z.literal('busy') }),
+  z.object({ outcome: z.literal('awaiting') }),
+  z.object({ outcome: z.literal('denied') })
+])
+export type TerminalTyped = z.infer<typeof TerminalTyped>
+
+// One line, as typing it and pressing Enter takes it: a control character would be a key of its own.
+export const TypedCommand = z.string().trim().min(1).max(4000).regex(/^[^\x00-\x1f\x7f]*$/)
+
+// What a conversation may reach: the terminals handed to it, and how many others are open that the
+// user could hand over (never which).
+export const SharedTerminals = z.object({
+  terminals: z.array(Terminal.pick({ id: true, title: true, cwd: true, ssh: true })),
+  others: z.number().int()
+})
+export type SharedTerminals = z.infer<typeof SharedTerminals>
+
+// The tools that give an agent terminals of its own in the app's panel, and those the user hands it, by
+// their MCP names. Typing in the user's is a tool apart: an agent's own rule that lets it start commands
+// here must not let it into a server the user is on.
+export const TERMINAL_TOOLS = ['run', 'type', 'read', 'stop'] as const
 export type TerminalToolKind = (typeof TERMINAL_TOOLS)[number]
 export function terminalToolName(kind: TerminalToolKind): string {
   return `terminal_${kind}`
@@ -81,8 +125,19 @@ export function terminalToolName(kind: TerminalToolKind): string {
 // Antumi's own question, as an approval, before it runs an agent's command where the agent asks
 // nothing for MCP tools (Codex).
 export const TERMINAL_RUN_TOOL = 'antumi_terminal_run'
+// Its question before any agent types one in a terminal the user handed over: the agent's own could not
+// name the terminal, nor end with it.
+export const TERMINAL_TYPE_TOOL = 'antumi_terminal_type'
 export function isTerminalRunTool(tool: string): boolean {
-  return tool === TERMINAL_RUN_TOOL
+  return tool === TERMINAL_RUN_TOOL || tool === TERMINAL_TYPE_TOOL
+}
+
+// What a run, or a command typed, says of itself: the command, though a terminal's id was given before it.
+// Null for any other call.
+export function terminalCommandOf(name: string, input: unknown): string | null {
+  const kind = terminalToolKind(name)
+  if ((kind !== 'run' && kind !== 'type') || typeof input !== 'object' || input === null) return null
+  return 'command' in input && typeof input.command === 'string' ? input.command : null
 }
 
 // Which terminal tool a call is, by the name the agent knows it by (mcp__antumi__terminal_run,

@@ -40,6 +40,13 @@ describe('approval card', () => {
       expect(html).not.toContain('antumi-antumi_agent_dispatch')
     }
   })
+  it('names the user\'s terminal a command would be typed in, apart from the command', () => {
+    const item: ApprovalItem = { ...approval, requestId: 'antumi:terminal-type:1', tool: 'antumi_terminal_type', title: 'box $ systemctl restart web', detail: 'box', toolItemId: null, decisions: ['allow', 'allowForSession', 'deny'] }
+    const html = renderToStaticMarkup(createElement(ChatApprovalCard, { conversationId: 'conversation', item, tool: undefined }))
+    expect(html).toContain('<pre>systemctl restart web</pre>')
+    expect(html).toContain('会敲进你交出的终端「box」')
+    expect(html).toContain('允许在这个终端里输入')
+  })
   it('says what an agent would do with an app in an emulator, and on which, in one line', () => {
     const item: ApprovalItem = { ...approval, requestId: 'antumi:device-app:1', tool: 'antumi.device_app', title: 'install · /tmp/Demo.app · iPhone 16', detail: 'iPhone 16', toolItemId: null }
     const html = renderToStaticMarkup(createElement(ChatApprovalCard, { conversationId: 'conversation', item, tool: undefined }))

@@ -83,6 +83,7 @@ import type { DiscussionService } from './discussion-service'
 import type { DiscussionPresetService } from './discussion-preset-service'
 import { AgentDeviceApps } from './agent-device-apps'
 import { AgentTerminals } from './agent-terminals'
+import { SharedTerminals } from './shared-terminals'
 import { AgentUploads } from './agent-uploads'
 import { AgentCliInstaller } from './agent-cli-installation'
 import { dashboardSince, summarizeDashboard } from './dashboard-stats'
@@ -529,6 +530,10 @@ export function createRpcHandlers(
     (id, command, cwd) => conversations.askTerminal(id, command, cwd),
     (cwd) => terminals.requireFolder(cwd)
   )
+  // The user's own, once they hand one over.
+  const sharedTerminals = new SharedTerminals(terminals, sessions,
+    (id) => ({ agent: conversations.get(id).agent, mode: conversations.permissionModeOf(id) }),
+    (id, command, terminal) => conversations.askTerminalTyping(id, command, terminal))
   const agentDeviceApps = new AgentDeviceApps(
     (id) => conversations.get(id).agent,
     (id, device) => deviceService().checkFree(id, device),
@@ -1746,8 +1751,26 @@ export function createRpcHandlers(
       if (workspaceReadOnlyFor(conversations.get(conversationId))) throw new Rejection('read-only-workspace')
       return agentTerminals.run(conversationId, command, cwd)
     },
-    'terminals.read': ({ conversationId, id, tail }) => terminals.read(conversationId, id, tail),
+    'terminals.read': ({ conversationId, id, tail, wait }) => sharedTerminals.has(conversationId, id)
+      ? sharedTerminals.read(conversationId, id, tail, wait)
+      : terminals.read(conversationId, id, tail),
+    'terminals.share': ({ id, conversationId }) => {
+      const conversation = conversationId ? conversations.get(conversationId) : null
+      if (conversation && (conversation.archivedAt != null || isLocked(conversation))) throw new Rejection('terminal-not-shareable', '这个会话用不了终端')
+      sharedTerminals.share(id, conversationId)
+      return OK
+    },
+    'terminals.shared': ({ conversationId }) => sharedTerminals.reachable(conversationId),
+    'terminals.type': ({ conversationId, id, command }) => {
+      if (workspaceReadOnlyFor(conversations.get(conversationId))) throw new Rejection('read-only-workspace')
+      return sharedTerminals.type(conversationId, id, command)
+    },
     'terminals.stop': async ({ conversationId, id, close }) => {
+      if (sharedTerminals.has(conversationId, id)) {
+        if (workspaceReadOnlyFor(conversations.get(conversationId))) throw new Rejection('read-only-workspace')
+        await sharedTerminals.interrupt(conversationId, id)
+        return { ...OK, closed: false, interrupted: true }
+      }
       await terminals.stop(conversationId, id, close)
       return { ...OK, closed: close ?? false }
     },
@@ -1834,6 +1857,7 @@ export function createRpcHandlers(
     // or the browser, reading JSON on its stdin.
     'sessions.write': async ({ sessionId, data }) => {
       if (!terminals.owns(sessionId)) throw new Rejection('chat-session', 'this session runs in chat mode')
+      sharedTerminals.typed(sessionId, data)
       await sessions.request('write', { sessionId, data })
       return OK
     },

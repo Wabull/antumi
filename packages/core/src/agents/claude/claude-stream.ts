@@ -3,7 +3,7 @@ import type { ChatModelRequest, FileRewind, ModelMetering } from '@antumi/protoc
 import { createRequestDraft, finalizeRequestDraft, recordOutput, recordToolOutput, recordVisibleText, visibleOutputTokens, type RequestDraft } from '../../turn-requests'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { addedPatch, browserToolKind, ChatPermissionMode, CONTEXT_COMPACTED, editPatch, offersServiceTier, RESERVED_MCP_SERVER_NAME, takeImageMarkers, terminalToolName, toolImagePath, type BeforeToolKind, type ChatCommand, type ChatDiff, type ChatImage, type ChatModel, type ChatOption, type ChatTurnActivity, type ChatTurnState } from '@antumi/protocol'
+import { addedPatch, terminalCommandOf, browserToolKind, ChatPermissionMode, CONTEXT_COMPACTED, editPatch, offersServiceTier, RESERVED_MCP_SERVER_NAME, takeImageMarkers, terminalToolName, toolImagePath, type BeforeToolKind, type ChatCommand, type ChatDiff, type ChatImage, type ChatModel, type ChatOption, type ChatTurnActivity, type ChatTurnState } from '@antumi/protocol'
 import { offeredCommand } from '../../agent-commands'
 import { claudeBashRules, claudeChoices, claudeGrants } from '../../approval-choices'
 import { describeBrowserTool, showBrowserInput } from '../../browser-tools'
@@ -378,7 +378,7 @@ export function describeClaudeTool(name: string, input: Record<string, unknown>)
     default: {
       const browser = browserToolKind(name)
       if (browser) return describeBrowserTool(browser, input)
-      const first = Object.values(input).find((value) => typeof value === 'string')
+      const first = terminalCommandOf(name, input) ?? Object.values(input).find((value) => typeof value === 'string')
       return typeof first === 'string' ? firstLine(first) : ''
     }
   }

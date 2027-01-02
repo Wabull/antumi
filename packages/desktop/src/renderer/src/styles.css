@@ -665,6 +665,21 @@ body.stacked-panel-resizing * {
   max-width: 100%;
 }
 
+/* What handing a terminal over means, beside the button that does it. */
+.share-terminal {
+  width: 300px;
+  max-width: 100%;
+  display: grid;
+  gap: 8px;
+  padding: 8px;
+  font-size: 14px;
+}
+
+.share-terminal p, .share-terminal ul { margin: 0; }
+.share-terminal-title { font-weight: 600; overflow-wrap: anywhere; }
+.share-terminal ul { display: grid; gap: 4px; padding-left: 18px; font-size: 13px; }
+.share-terminal .button { justify-self: end; }
+
 /* The servers scroll by themselves, so the search box and the note stay in view. */
 .ssh-terminal-servers {
   max-height: 212px;

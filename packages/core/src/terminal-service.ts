@@ -71,7 +71,7 @@ export function webAddressIn(raw: string): string | null {
 
 const DEFAULT_TAIL = 8000
 
-type Row = { id: string; sessionId: string; cwd: string; title: string; createdAt: number; conversationId: string | null; command: string | null; exited: number; exitCode: number | null; purpose: TerminalPurpose | typeof QUIET | null; ssh: string | null }
+type Row = { id: string; sessionId: string; cwd: string; title: string; createdAt: number; conversationId: string | null; command: string | null; exited: number; exitCode: number | null; purpose: TerminalPurpose | typeof QUIET | null; ssh: string | null; sharedWith: string | null }
 
 type TerminalPurpose = NonNullable<Terminal['purpose']>
 
@@ -126,11 +126,11 @@ export class TerminalService {
   private rows(): Row[] {
     const rows: unknown[] = this.db
       .prepare(`SELECT id, session_id AS sessionId, cwd, title, created_at AS createdAt, conversation_id AS conversationId,
-        command, exited, exit_code AS exitCode, purpose, ssh FROM terminals ORDER BY created_at`)
+        command, exited, exit_code AS exitCode, purpose, ssh, shared_with AS sharedWith FROM terminals ORDER BY created_at`)
       .all()
     return rows.flatMap((row) => {
       const parsed = z.union([StoredTerminal, StoredQuiet]).safeParse(row)
-      return parsed.success ? [{ ...parsed.data, conversationId: parsed.data.conversationId ?? null, command: parsed.data.command ?? null, exitCode: parsed.data.exitCode ?? null, purpose: parsed.data.purpose ?? null, ssh: parsed.data.ssh ?? null }] : []
+      return parsed.success ? [{ ...parsed.data, conversationId: parsed.data.conversationId ?? null, command: parsed.data.command ?? null, exitCode: parsed.data.exitCode ?? null, purpose: parsed.data.purpose ?? null, ssh: parsed.data.ssh ?? null, sharedWith: parsed.data.sharedWith ?? null }] : []
     })
   }
 
@@ -139,6 +139,16 @@ export class TerminalService {
     const row = this.rows().find((each) => each.id === id && each.conversationId === conversationId)
     if (!row) throw new Rejection('terminal-not-found', 'no such terminal of this conversation')
     return row
+  }
+
+  // Whose agent may use a terminal of the user's (SharedTerminals); null takes it back.
+  share(id: string, conversationId: string | null): void {
+    if (this.db.prepare('UPDATE terminals SET shared_with = ? WHERE id = ? AND shared_with IS NOT ?').run(conversationId, id, conversationId).changes > 0) this.changed()
+  }
+
+  // An archived or deleted conversation has nobody left to use one.
+  takeBack(conversationId: string): void {
+    if (this.db.prepare('UPDATE terminals SET shared_with = NULL WHERE shared_with = ?').run(conversationId).changes > 0) this.changed()
   }
 
   owns(sessionId: string): boolean {

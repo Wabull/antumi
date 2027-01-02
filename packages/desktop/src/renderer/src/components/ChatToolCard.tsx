@@ -5,7 +5,7 @@ import { ChatFindExpansion, useDisclosure } from '../chat-disclosure'
 import { itemKey } from '../chat-state'
 import { useCore } from '../core-store'
 import { showTerminal } from '../window-store'
-import { commandExitCode, diffCounts, elapsedText, remoteLine, runHeadline, toolDisplayStatus, toolLabel, toolRunStatus, toolTitle } from '../chat-tools'
+import { callLabel, terminalNamed, commandExitCode, diffCounts, elapsedText, remoteLine, runHeadline, toolDisplayStatus, toolRunStatus, toolTitle } from '../chat-tools'
 import { DiffLines } from './DiffLines'
 import { ChatToolIcon } from './ChatToolIcon'
 import { ChatToolInput } from './ChatToolInput'
@@ -190,7 +190,7 @@ function ToolLine({ tool }: { tool: ToolItem }) {
           <span className="chat-tool-description" title={tool.title}>{tool.description}</span>
         ) : (
           <>
-            <span className="chat-tool-name">{memoryRowLabel(tool, status, { agent: notedFor, standing: held?.standing }) ?? toolLabel(tool.name, tool.display, status)}</span>
+            <span className="chat-tool-name">{memoryRowLabel(tool, status, { agent: notedFor, standing: held?.standing }) ?? callLabel(tool, status)}</span>
             {/* A memory's words are prose, not a command or a path. */}
             <span className={isMemoryTool(tool.name) ? 'chat-tool-title' : 'chat-tool-title mono'} data-file-path={fileReference(title)?.path} title={remote !== null && tool.description ? `${tool.description}\n${title}` : title}>{shorten(title)}</span>
           </>
@@ -274,7 +274,7 @@ export function ChatToolCard({ item }: { item: ToolItem }) {
   const agents = useCore((state) => state.agentProfiles)
   const title = toolTitle(item, Object.values(agents))
   // A command the agent runs in a terminal of its own: the card opens the panel on it.
-  const terminal = terminalToolKind(item.name) === 'run' ? TERMINAL_ID.exec(item.output ?? '')?.[1] ?? null : null
+  const terminal = terminalToolKind(item.name) === 'run' ? TERMINAL_ID.exec(item.output ?? '')?.[1] ?? null : terminalNamed(item)
   const finished = useJustFinished(status === 'running')
   return (
     <div className="chat-tool" data-status={status} {...editTarget(`card:${itemKey(item)}`, item.diffs.map((diff) => diff.path))} data-finished={finished || undefined}>
@@ -286,7 +286,7 @@ export function ChatToolCard({ item }: { item: ToolItem }) {
         onClick={() => setOpen(!open)}
       >
         <ChatToolIcon name={item.name} display={item.display} status={status} />
-        <span className="chat-tool-name">{toolLabel(item.name, item.display, status)}:</span>
+        <span className="chat-tool-name">{callLabel(item, status)}:</span>
         {item.diffs.length > 0 && <ChatFileIcon path={item.diffs[0]?.path ?? item.title} />}
         <span className="chat-tool-title" data-file-path={item.diffs[0]?.path ?? fileReference(title)?.path} title={title}>{shorten(title)}</span>
         <DiffCount diffs={item.diffs} />

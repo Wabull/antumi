@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { RpcError, type RpcConnection } from '@antumi/protocol'
-import { describeOutput, terminalToolsOverCore } from './mcp-terminal-tools'
+import { describeOutput, TERMINAL_ARGUMENTS, terminalToolsOverCore } from './mcp-terminal-tools'
 
 const ID = '00000000-0000-4000-8000-000000000001'
 
@@ -52,6 +52,49 @@ describe('terminal tools', () => {
     const result = await terminalToolsOverCore(core.withCore, 'conv').call('stop', { id: ID })
     expect(core.calls).toEqual([['terminals.stop', { conversationId: 'conv', id: ID, close: true }]])
     expect(result).toEqual({ text: '命令已停止，终端标签已关闭。' })
+  })
+
+  describe('in a terminal the user handed over', () => {
+    const shown = { ...output, command: 'ls', output: 'ls\na\nbox$', shared: { title: 'box', ssh: 'box', state: 'prompt', line: 'box$ ' } }
+
+    it('types there instead of opening a tab, and names where', async () => {
+      const core = fakeCore({ 'terminals.type': { outcome: 'typed', output: shown } })
+      const { text, isError } = await terminalToolsOverCore(core.withCore, 'conv').call('type', { command: 'ls', id: ID })
+      expect(core.calls).toEqual([['terminals.type', { conversationId: 'conv', id: ID, command: 'ls' }]])
+      // The chat's row reads these two lines (typedTerminal in the desktop).
+      expect(text).toMatch(/^已在用户交给你的终端里敲下这条命令。\n终端：box（SSH）\n状态：停在提示符/)
+      expect(isError).toBeUndefined()
+    })
+
+    it.each([
+      [{ outcome: 'unseen', output: shown }, '没有敲：', undefined],
+      [{ outcome: 'held', output: { ...shown, shared: { ...shown.shared, state: 'secret' } } }, '你不能代填', true],
+      [{ outcome: 'busy' }, '没有敲：', true],
+      [{ outcome: 'awaiting' }, '等待用户确认', undefined],
+      [{ outcome: 'denied' }, '用户没有同意', true]
+    ])('says why nothing was typed: %j', async (answer, text, isError) => {
+      const result = await terminalToolsOverCore(fakeCore({ 'terminals.type': answer }).withCore, 'conv').call('type', { command: 'ls', id: ID })
+      expect(result).toMatchObject({ text: expect.stringContaining(text) })
+      expect(result.isError).toBe(isError)
+    })
+
+    it('takes one line only', () => {
+      expect(TERMINAL_ARGUMENTS.type.safeParse({ command: 'ls\nrm x', id: ID }).success).toBe(false)
+      expect(TERMINAL_ARGUMENTS.type.safeParse({ command: 'ls\x03', id: ID }).success).toBe(false)
+      expect(TERMINAL_ARGUMENTS.run.safeParse({ command: 'ls\npwd' }).success).toBe(true)
+      expect(TERMINAL_ARGUMENTS.type.safeParse({ command: 'ls', id: 'box' }).success).toBe(false)
+    })
+
+    it('lists them without an id, and how the user hands one over', async () => {
+      const list = (answer: unknown) => terminalToolsOverCore(fakeCore({ 'terminals.shared': answer }).withCore, 'conv').call('read', {})
+      expect((await list({ terminals: [{ id: ID, title: 'box', cwd: '/h', ssh: 'box' }], others: 2 })).text).toMatch(new RegExp(`- ${ID}：SSH box[^]*另有 2 个终端`))
+      expect((await list({ terminals: [], others: 0 })).text).toContain('交给智能体')
+    })
+
+    it('only interrupts there', async () => {
+      const core = fakeCore({ 'terminals.stop': { ok: true, closed: false, interrupted: true } })
+      expect((await terminalToolsOverCore(core.withCore, 'conv').call('stop', { id: ID })).text).toContain('Ctrl+C')
+    })
   })
 
   it('reports a retained tab accurately when connected to an older core', async () => {

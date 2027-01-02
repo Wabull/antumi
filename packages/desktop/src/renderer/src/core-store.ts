@@ -713,6 +713,10 @@ export function useSshTerminalsSupported(): boolean {
   return useCore((s) => s.rpc?.features.includes('terminal-ssh') ?? false)
 }
 
+export function useSharedTerminalsSupported(): boolean {
+  return useCore((s) => s.rpc?.features.includes('terminal-share') ?? false)
+}
+
 export function useTerminalCommandsSupported(): boolean {
   return useCore((s) => s.rpc?.features.includes('terminal-commands') ?? false)
 }

@@ -1965,6 +1965,9 @@ export interface MessageValues {
   "chatTools.tabs": NoValues
   "chatTools.console": NoValues
   "chatTools.runInTerminal": NoValues
+  "chatTools.typeInTerminal": NoValues
+  "chatTools.runOnTerminal": { terminal: unknown }
+  "chatTools.notTyped": NoValues
   "chatTools.readTerminal": NoValues
   "chatTools.stopTerminal": NoValues
   "chatTools.listToDos": NoValues
@@ -4261,6 +4264,8 @@ export interface MessageValues {
   "ChatRequestCards.allowedSiteAlways": NoValues
   "ChatRequestCards.runOnce": NoValues
   "ChatRequestCards.allowTerminalCommandsForThisConversation": NoValues
+  "ChatRequestCards.allowTypingInThisTerminal": NoValues
+  "ChatRequestCards.typedInYourTerminal": { terminal: unknown }
   "ChatRequestCards.allowUploadsToSiteForThisConversation": NoValues
   "ChatRequestCards.allowedDoNotAskAgainInThisConversation": NoValues
   "ChatRequestCards.cancelled": NoValues
@@ -6153,6 +6158,19 @@ export interface MessageValues {
   "TerminalCommandsMenu.noSavedCommandsAvailableForThisTerminal": NoValues
   "TerminalCommandsMenu.addSavedCommand_2121": { value1: unknown; value2: unknown }
   "TerminalCommandsMenu.selectedTerminalTextIsFilledInAutomatically": NoValues
+  "ShareTerminal.share": NoValues
+  "ShareTerminal.shared": NoValues
+  "ShareTerminal.shareWith": { title: unknown }
+  "ShareTerminal.openConversation": NoValues
+  "ShareTerminal.sees": NoValues
+  "ShareTerminal.types": NoValues
+  "ShareTerminal.readsOnly": NoValues
+  "ShareTerminal.secrets": NoValues
+  "ShareTerminal.sharedWith": { title: unknown }
+  "ShareTerminal.sharedHint": NoValues
+  "ShareTerminal.takeBack": NoValues
+  "ShareTerminal.composer": { terminal: unknown }
+  "ShareTerminal.notShareable": NoValues
   "SshTerminalMenu.title": NoValues
   "SshTerminalMenu.server": NoValues
   "SshTerminalMenu.placeholder": NoValues

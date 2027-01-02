@@ -1,4 +1,4 @@
-import { ALLOW_SITE_ALWAYS, BROWSER_HOST_TOOL, BROWSER_UPLOAD_TOOL, PULL_REQUEST_TOOLS, RESERVED_MCP_SERVER_NAME, TASK_CALL_TOOLS, TERMINAL_RUN_TOOL, deviceToolName, type ApprovalChoice } from '@antumi/protocol'
+import { ALLOW_SITE_ALWAYS, BROWSER_HOST_TOOL, BROWSER_UPLOAD_TOOL, PULL_REQUEST_TOOLS, RESERVED_MCP_SERVER_NAME, TASK_CALL_TOOLS, TERMINAL_RUN_TOOL, TERMINAL_TYPE_TOOL, deviceToolName, type ApprovalChoice } from '@antumi/protocol'
 import type { ChatRecord } from './chat-driver'
 import type { ChatItems } from './chat-items'
 
@@ -52,6 +52,8 @@ function shown(ask: AntumiAsk): { tool: string; title: string; detail: string } 
     case 'browser-host': return { tool: BROWSER_HOST_TOOL, title: ask.host, detail: ask.url }
     case 'browser-upload': return { tool: BROWSER_UPLOAD_TOOL, title: ask.site, detail: ask.files.join('\n') }
     case 'terminal-run': return { tool: TERMINAL_RUN_TOOL, title: ask.command, detail: ask.cwd }
+    // Where it goes is in the title too: a notice or a short card shows nothing else.
+    case 'terminal-type': return { tool: TERMINAL_TYPE_TOOL, title: `${ask.detail} $ ${ask.title}`, detail: ask.detail }
     case 'task-repositories': return { tool: TASK_CALL_TOOLS.dispatch, title: ask.repositories[0] ?? '', detail: ask.repositories.join('\n') }
     case 'pull-request': return { tool: PULL_REQUEST_TOOLS.create, title: ask.title, detail: ask.detail }
     // By the name clients know its calls by.

@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { RpcError, terminalToolName, type RpcConnection, type TerminalOutput, type TerminalToolKind } from '@antumi/protocol'
+import { RpcError, TypedCommand, terminalToolName, type RpcConnection, type SharedTerminals, type TerminalOutput, type TerminalToolKind } from '@antumi/protocol'
 import type { ToolOutcome } from './mcp-browser-tools'
 
 export type TerminalTools = {
@@ -11,7 +11,8 @@ const Id = z.string().uuid()
 // Checked before anything is asked of core, so a mistake comes back as text the model can act on.
 export const TERMINAL_ARGUMENTS: Record<TerminalToolKind, z.ZodType<Record<string, unknown>>> = {
   run: z.object({ command: z.string().trim().min(1).max(4000), cwd: z.string().trim().optional() }),
-  read: z.object({ id: Id, tail: z.number().int().min(200).max(50_000).optional() }),
+  type: z.object({ id: Id, command: TypedCommand }),
+  read: z.object({ id: Id.optional(), tail: z.number().int().min(200).max(50_000).optional(), wait: z.number().int().min(1).max(20).optional() }),
   stop: z.object({ id: Id })
 }
 
@@ -41,17 +42,35 @@ export const TERMINAL_TOOL_SPECS = [
     annotations: acts
   },
   {
-    kind: 'read' as const,
-    name: terminalToolName('read'),
-    title: '读终端的输出',
-    description: '读 terminal_run 开的某个终端最近的输出（纯文本，去掉了颜色），以及命令是否还在运行、退出码。只能读这条会话自己开的终端。',
+    kind: 'type' as const,
+    name: terminalToolName('type'),
+    title: '在用户交给你的终端里敲命令',
+    description:
+      '把一行命令敲进用户交给你的终端并回车，在它当前所在的 shell 或 ssh 到的服务器里执行，返回屏幕上的结果。id 用 terminal_read（不带 id）列出。' +
+      '用户也在用这个终端：返回「没有敲」时按说明处理。密码和验证码不要代填。可能要用户先确认：返回「等待用户确认」时先停下。',
     inputSchema: {
       type: 'object',
       properties: {
-        id: { type: 'string', description: 'terminal_run 返回的标签 id' },
+        id: { type: 'string', description: '用户交给你的终端 id' },
+        command: { type: 'string', description: '一行命令' }
+      },
+      required: ['id', 'command'],
+      additionalProperties: false
+    },
+    annotations: acts
+  },
+  {
+    kind: 'read' as const,
+    name: terminalToolName('read'),
+    title: '读终端的输出',
+    description: '读 terminal_run 开的某个终端最近的输出（纯文本，去掉了颜色），以及命令是否还在运行、退出码。不给 id 时列出用户交给你的终端。只能读这条会话自己开的和用户交给你的。',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: '终端的标签 id；不给就列出用户交给你的' },
+        wait: { type: 'number', description: '只用于用户交给你的终端：最多等多少秒（1–20），命令一结束就返回' },
         tail: { type: 'number', description: '最多返回最后多少个字符，默认 8000' }
       },
-      required: ['id'],
       additionalProperties: false
     },
     annotations: readOnly
@@ -60,7 +79,7 @@ export const TERMINAL_TOOL_SPECS = [
     kind: 'stop' as const,
     name: terminalToolName('stop'),
     title: '停止并关闭终端',
-    description: '停止 terminal_run 开的命令，并关闭对应的终端标签页；命令已经结束时也会关闭标签。只能关闭这条会话自己开的终端。关闭后不能再读取输出，需要日志时先用 terminal_read 读取。',
+    description: '停止 terminal_run 开的命令，并关闭对应的终端标签页；命令已经结束时也会关闭标签。只能关闭这条会话自己开的终端。关闭后不能再读取输出，需要日志时先用 terminal_read 读取。用户交给你的终端不会关，只按 Ctrl+C 停你敲的命令。',
     inputSchema: {
       type: 'object',
       properties: { id: { type: 'string', description: 'terminal_run 返回的标签 id' } },
@@ -78,6 +97,29 @@ export function describeOutput(output: TerminalOutput): string {
   return `命令：${output.command}\n状态：${state}${output.truncated ? '\n（只保留了最后一部分输出）' : ''}\n\n${body}`
 }
 
+const SHARED_STATE: Record<NonNullable<TerminalOutput['shared']>['state'], string> = {
+  prompt: '停在提示符，可以敲下一条命令。命令的退出码看不到，需要时敲 echo $?',
+  running: '没有回到提示符：可能还在运行，或在等输入（如引号没闭合）。这时敲的内容会发给正在运行的程序；用 terminal_read 加 wait 等它',
+  secret: '在等密码、验证码或确认，你不能代填：请用户在终端里输入，然后再读一次',
+  screen: '开着占满屏幕的程序（如 vim、top），不能往里敲命令：请用户先退出它',
+  ended: '已经结束，不能再用'
+}
+
+// A terminal of the user's as the model reads it: which machine it is on now, only its own line can tell.
+export function describeShared(output: TerminalOutput): string {
+  if (!output.shared) return describeOutput(output)
+  const { title, ssh, state, line } = output.shared
+  return `终端：${ssh ? `${ssh}（SSH）` : title}\n状态：${SHARED_STATE[state]}${line.trim() ? `\n当前行：${line}` : ''}${output.truncated ? '\n（只保留了最后一部分输出）' : ''}\n\n${output.output.trim() ? output.output : '（没有输出）'}`
+}
+
+const HOW_TO_SHARE = '需要用某个终端时，请用户在终端面板里选中它，点「交给智能体」。'
+
+export function describeReachable({ terminals, others }: SharedTerminals): string {
+  const more = others ? `\n\n另有 ${others} 个终端用户没有交给你，你读不到。${HOW_TO_SHARE}` : ''
+  if (!terminals.length) return `用户没有把终端交给这条会话。${more.trim() || HOW_TO_SHARE}`
+  return `用户交给这条会话的终端：\n${terminals.map(({ id, title, cwd, ssh }) => `- ${id}：${ssh ? `SSH ${ssh}` : `${title}，在这台电脑的 ${cwd}`}`).join('\n')}${more}`
+}
+
 // How long a run waits before reading what the command printed first: long enough to catch one
 // that fails at once, short of a call the agent would think hung.
 const FIRST_OUTPUT_MS = 1500
@@ -91,9 +133,20 @@ export function terminalToolsOverCore(withCore: WithCore, conversationId: string
       return await work()
     } catch (error) {
       if (error instanceof RpcError && error.reason === 'terminal-not-found') {
-        return { text: '没有这个终端，或者它不是这条会话开的（也可能用户已经关掉了）。', isError: true }
+        return { text: '没有这个终端，或者它不归这条会话用（用户可能已经关掉或收回了）。', isError: true }
       }
       return { text: `没能完成：${error instanceof Error ? error.message : String(error)}`, isError: true }
+    }
+  }
+  const typeIn = async (id: string, command: string): Promise<ToolOutcome> => {
+    const typed = await withCore((rpc) => rpc.call('terminals.type', { conversationId, id, command }))
+    switch (typed.outcome) {
+      case 'typed': return { text: `已在用户交给你的终端里敲下这条命令。\n${describeShared(typed.output)}` }
+      case 'unseen': return { text: `没有敲：这个终端里有你还没读过的内容（用户可能刚操作过）。先看下面的内容，命令仍然合适再调用一次。\n${describeShared(typed.output)}` }
+      case 'held': return { text: `没有敲。\n${describeShared(typed.output)}`, isError: true }
+      case 'busy': return { text: '没有敲：用户正在这个终端里输入，或有一行没敲完的内容。稍后再试，或请用户先处理那一行。', isError: true }
+      case 'awaiting': return { text: '等待用户确认：已在对话里请用户确认这条命令。先停下，等用户同意后再用同样的命令调用一次。' }
+      case 'denied': return { text: '用户没有同意敲这条命令。', isError: true }
     }
   }
   return {
@@ -110,11 +163,18 @@ export function terminalToolsOverCore(withCore: WithCore, conversationId: string
             `用 terminal_read 读之后的输出，用 terminal_stop 停止并关闭标签。\n\n${describeOutput(first)}`
         }
       }
-      const { id, tail } = z.object({ id: z.string(), tail: z.number().optional() }).parse(args)
-      if (kind === 'read') {
-        return { text: describeOutput(await withCore((rpc) => rpc.call('terminals.read', { conversationId, id, ...(tail ? { tail } : {}) }))) }
+      if (kind === 'type') {
+        const { id, command } = z.object({ id: z.string(), command: z.string() }).parse(args)
+        return typeIn(id, command)
       }
+      if (kind === 'read') {
+        const { id, tail, wait } = z.object({ id: z.string().optional(), tail: z.number().optional(), wait: z.number().optional() }).parse(args)
+        if (!id) return { text: describeReachable(await withCore((rpc) => rpc.call('terminals.shared', { conversationId }))) }
+        return { text: describeShared(await withCore((rpc) => rpc.call('terminals.read', { conversationId, id, ...(tail ? { tail } : {}), ...(wait ? { wait } : {}) }))) }
+      }
+      const { id } = z.object({ id: z.string() }).parse(args)
       const stopped = await withCore((rpc) => rpc.call('terminals.stop', { conversationId, id, close: true }))
+      if (stopped.interrupted) return { text: '已经按了 Ctrl+C，终端还开着。用 terminal_read 看它停了没有。' }
       return { text: stopped.closed ? '命令已停止，终端标签已关闭。' : '命令已停止；当前后台版本会保留终端标签。' }
     })
   }

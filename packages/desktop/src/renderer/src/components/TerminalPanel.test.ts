@@ -6,7 +6,7 @@ vi.hoisted(() => {
 })
 
 import { useWindow } from '../window-store'
-import { quoteTarget } from './TerminalPanel'
+import { quoteTarget } from '../quote-target'
 
 const task: Task = {
   id: 'task-1',

@@ -1,6 +1,6 @@
 import { localized, t, tr } from '../i18n'
 import { createContext, useContext, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import { ALLOW_SITE_ALWAYS, isHostApproval, isTaskRepositoriesApproval, isTerminalRunTool, isUploadApproval, terminalToolKind, type ChatDecision, type ChatItem, type ChatPermissionMode, type ChatQuestion, type Conversation } from '@antumi/protocol'
+import { ALLOW_SITE_ALWAYS, isHostApproval, isTaskRepositoriesApproval, isTerminalRunTool, isUploadApproval, TERMINAL_TYPE_TOOL, terminalToolKind, type ChatDecision, type ChatItem, type ChatPermissionMode, type ChatQuestion, type Conversation } from '@antumi/protocol'
 import { useMemberModeHint } from '../agent-call-mode'
 import { antumiToolPresentation, antumiToolTitle, type SavedAgents } from '../antumi-tool-presentation'
 import { choiceAction, choiceText, chosenText, isPlainDeny } from '../approval-choice-text'
@@ -26,6 +26,9 @@ const HOST_CHOICE_LABEL: Record<string, string> = localized(() => ({ ...HOST_DEC
 // Antumi's own question before an agent's command runs in a terminal of its own.
 const TERMINAL_DECISION_LABEL: Record<ChatDecision, string> = localized(() => ({ allow: t('ChatRequestCards.runOnce'), allowForSession: t('ChatRequestCards.allowTerminalCommandsForThisConversation'), deny: t('approvalChoiceText.deny') }))
 
+// The same before it types one in a terminal the user handed over.
+const TYPING_DECISION_LABEL: Record<ChatDecision, string> = localized(() => ({ allow: t('ChatRequestCards.runOnce'), allowForSession: t('ChatRequestCards.allowTypingInThisTerminal'), deny: t('approvalChoiceText.deny') }))
+
 // Antumi's own question before an agent gives a page files.
 const UPLOAD_DECISION_LABEL: Record<ChatDecision, string> = localized(() => ({ allow: t('ChatRequestCards.allowOnce'), allowForSession: t('ChatRequestCards.allowUploadsToSiteForThisConversation'), deny: t('approvalChoiceText.deny') }))
 
@@ -35,6 +38,8 @@ const REPOSITORIES_DECISION_LABEL: Record<ChatDecision, string> = localized(() =
 // A request to run a command in a terminal of the agent's own: Antumi's (the command is its title)
 // or the agent's own permission prompt for the tool (the command is in the call's input).
 function terminalCommand(item: Extract<ChatItem, { kind: 'approval' }>, input: string | null | undefined): string | null {
+  // Its title has where it goes before the command, which the card says by itself.
+  if (item.tool === TERMINAL_TYPE_TOOL) return item.title.slice(item.title.startsWith(`${item.detail} $ `) ? `${item.detail} $ `.length : 0)
   if (isTerminalRunTool(item.tool)) return item.title
   if (terminalToolKind(item.tool) !== 'run') return null
   try {
@@ -55,7 +60,7 @@ function antumiCall(item: ApprovalItem, tool: ToolItem | undefined, agents: Save
   return name ? { name, title: antumiToolTitle(tool, agents) } : null
 }
 function decisionLabel(item: ApprovalItem, decision: ChatDecision): string {
-  return (isHostApproval(item) ? HOST_DECISION_LABEL : isUploadApproval(item) ? UPLOAD_DECISION_LABEL : isTaskRepositoriesApproval(item) ? REPOSITORIES_DECISION_LABEL : isTerminalRunTool(item.tool) ? TERMINAL_DECISION_LABEL : DECISION_LABEL)[decision]
+  return (isHostApproval(item) ? HOST_DECISION_LABEL : isUploadApproval(item) ? UPLOAD_DECISION_LABEL : isTaskRepositoriesApproval(item) ? REPOSITORIES_DECISION_LABEL : item.tool === TERMINAL_TYPE_TOOL ? TYPING_DECISION_LABEL : isTerminalRunTool(item.tool) ? TERMINAL_DECISION_LABEL : DECISION_LABEL)[decision]
 }
 const RESOLUTION_TEXT: Record<NonNullable<ApprovalItem['resolution']>, string> = localized(() => ({
   allowed: t('approvalChoiceText.allowed'),
@@ -205,6 +210,7 @@ export function ChatApprovalCard({ conversationId, item, tool, singleApproval = 
   const upload = isUploadApproval(item)
   const repositories = isTaskRepositoriesApproval(item)
   const terminal = terminalCommand(item, tool?.input)
+  const typedInto = item.tool === TERMINAL_TYPE_TOOL ? item.detail : null
   const antumi = antumiCall(item, tool, Object.values(agents))
   const documentCall = !host && !upload && !repositories && terminal === null && !command
   // Clipped arguments take a few parses to read, so not again on every key the card handles.
@@ -268,7 +274,7 @@ export function ChatApprovalCard({ conversationId, item, tool, singleApproval = 
       {terminal !== null ? (
         <>
           <CommandBlock command={terminal} />
-          <p className="chat-request-detail muted">{tr('ChatRequestCards.runInATabInAntumiSTerminal', { value1: isTerminalRunTool(item.tool) && item.detail ? t('ChatRequestCards.directory', { value1: item.detail }) : '' })}</p>
+          {typedInto ? <p className="chat-request-detail muted">{t('ChatRequestCards.typedInYourTerminal', { terminal: typedInto })}</p> : <p className="chat-request-detail muted">{tr('ChatRequestCards.runInATabInAntumiSTerminal', { value1: isTerminalRunTool(item.tool) && item.detail ? t('ChatRequestCards.directory', { value1: item.detail }) : '' })}</p>}
         </>
       ) : command && !tool
         // A subagent's command has no call in this chat: its title is the command.

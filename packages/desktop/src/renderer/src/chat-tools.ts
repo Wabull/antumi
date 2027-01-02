@@ -1,5 +1,5 @@
 import { localized, t } from './i18n'
-import { BROWSER_HOST_TOOL, browserToolKind, isBrowserBookmarksTool, CODEX_IMAGE_GENERATION, historyToolKind, isCommandTool, isPreviewTool, isTerminalRunTool, mcpToolParts, remoteCommandLine, terminalToolKind, todoToolKind, type TodoToolKind, type BrowserToolKind, type ChatItem, type ChatToolStatus, type TerminalToolKind } from '@antumi/protocol'
+import { BROWSER_HOST_TOOL, browserToolKind, isBrowserBookmarksTool, CODEX_IMAGE_GENERATION, historyToolKind, isCommandTool, isPreviewTool, isTerminalRunTool, mcpToolParts, remoteCommandLine, terminalCommandOf, TERMINAL_TYPE_TOOL, terminalToolKind, todoToolKind, type TodoToolKind, type BrowserToolKind, type ChatItem, type ChatToolStatus, type TerminalToolKind } from '@antumi/protocol'
 import { browserOperation } from './browser-activity'
 import { antumiToolPresentation, antumiToolTitle, type SavedAgents } from './antumi-tool-presentation'
 import { isMemoryTool, memoryToolLabel, memoryToolTitle } from './memory-tool-presentation'
@@ -65,7 +65,7 @@ const BROWSER_LABEL: Record<BrowserToolKind, string> = localized(() => ({
 }))
 
 // An agent's own terminals in the app's panel.
-const TERMINAL_LABEL: Record<TerminalToolKind, string> = localized(() => ({ run: t('chatTools.runInTerminal'), read: t('chatTools.readTerminal'), stop: t('chatTools.stopTerminal') }))
+const TERMINAL_LABEL: Record<TerminalToolKind, string> = localized(() => ({ run: t('chatTools.runInTerminal'), type: t('chatTools.typeInTerminal'), read: t('chatTools.readTerminal'), stop: t('chatTools.stopTerminal') }))
 
 type ToolDisplay = { name: string; server: string | null }
 
@@ -88,6 +88,7 @@ export function toolLabel(name: string, display?: ToolDisplay | null, status?: C
   if (todo) return TODO_LABEL[todo]
   const history = historyToolKind(name)
   if (history) return history === 'list' ? t('chatTools.viewAntumiRecords') : t('chatTools.readAntumiRecords')
+  if (name === TERMINAL_TYPE_TOOL) return TERMINAL_LABEL.type
   if (isTerminalRunTool(name)) return TERMINAL_LABEL.run
   const terminal = terminalToolKind(name)
   if (terminal) return TERMINAL_LABEL[terminal]
@@ -99,12 +100,46 @@ export function toolLabel(name: string, display?: ToolDisplay | null, status?: C
 // What a call was given, as its row says it: Antumi's own tools by what they act on, the rest as
 // the agent's driver titled them.
 export function toolTitle(tool: Pick<ToolItem, 'name' | 'title' | 'input' | 'output' | 'status'>, agents?: SavedAgents): string {
-  return antumiToolTitle(tool, agents) ?? memoryToolTitle(tool) ?? tool.title
+  // Some agents title any MCP call by the tool's name, or by the first thing it was given.
+  const command = terminalCommandOf(tool.name, parsedInput(tool.input))
+  return antumiToolTitle(tool, agents) ?? memoryToolTitle(tool) ?? command?.split('\n', 1)[0] ?? tool.title
+}
+
+// The user's own terminal a command was typed in, as the tool's result names it, and whether it is a
+// server's. typed: false where it was held back. Null for a command in a terminal of the agent's own.
+export function typedTerminal(tool: { name: string; output?: string | null }): { typed: true; terminal: string; remote: boolean } | { typed: false } | null {
+  if (terminalToolKind(tool.name) !== 'type' || !tool.output) return null
+  const into = /敲下这条命令。(?:\n|\\n)终端：(.+?)(（SSH）)?(?:\n|\\n)/.exec(tool.output)
+  if (into?.[1]) return { typed: true, terminal: into[1], remote: into[2] !== undefined }
+  return /^\W*没有敲[：。]/.test(tool.output) ? { typed: false } : null
+}
+
+// The terminal a call names, by its input.
+export function terminalNamed(tool: { name: string; input?: string | null }): string | null {
+  const given = terminalToolKind(tool.name) === 'type' ? parsedInput(tool.input) : null
+  return given && typeof given === 'object' && 'id' in given && typeof given.id === 'string' ? given.id : null
+}
+
+function parsedInput(input: string | null | undefined): unknown {
+  try {
+    return JSON.parse(input ?? '')
+  } catch {
+    return null
+  }
+}
+
+// What a row calls a call, by what came of it where its name alone would mislead.
+export function callLabel(tool: Pick<ToolItem, 'name' | 'display' | 'output'>, status?: ChatToolStatus): string {
+  const typed = typedTerminal(tool)
+  if (!typed) return toolLabel(tool.name, tool.display, status)
+  return typed.typed ? t('chatTools.runOnTerminal', { terminal: typed.terminal }) : t('chatTools.notTyped')
 }
 
 // The command a call runs on another machine, as it is: what was done to a server is the user's to see,
 // so a row shows it over what the agent said of it. Null for any other call.
-export function remoteLine(tool: { name: string; title?: string; input?: string | null }): string | null {
+export function remoteLine(tool: { name: string; title?: string; input?: string | null; output?: string | null }): string | null {
+  const typed = typedTerminal(tool)
+  if (typed) return typed.typed && typed.remote ? terminalCommandOf(tool.name, parsedInput(tool.input)) ?? tool.title ?? null : null
   // An agent's terminal takes its command as JSON, which the title spells out.
   if (terminalToolKind(tool.name) === 'run') return remoteCommandLine(tool.title ?? '')
   return isCommandTool(tool.name) ? remoteCommandLine(tool.input ?? tool.title ?? '') : null
