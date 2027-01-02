@@ -2,12 +2,13 @@ import { createElement } from 'react'
 import { EditorState } from '@codemirror/state'
 import type { StateCreator } from 'zustand'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { createRpcClient, type ChatItem, type ChatQueued, type Conversation, type RpcConnection } from '@antumi/protocol'
+import { createRpcClient, routineRunsNote, type ChatItem, type ChatQueued, type Conversation, type RpcConnection } from '@antumi/protocol'
 import { useWindow } from '../window-store'
 import { EMPTY_DRAFT, saveComposerDraft } from '../composer-drafts'
-import { ChatComposer, queuedText, steerShortcutMode, suggestionTransaction } from './ChatComposer'
+import { ChatComposer, steerShortcutMode, suggestionTransaction } from './ChatComposer'
 import { ChatPlanCard } from './ChatPlan'
 import { ChatSurfaceContext, conversationSurface } from './chat-surface'
+import { setLocale } from '../i18n'
 import { testCore, renderToStaticMarkup } from '../test-host'
 
 vi.hoisted(() => {
@@ -34,6 +35,7 @@ const state: Extract<ChatItem, { kind: 'state' }> = {
 }
 
 beforeEach(() => {
+  setLocale('zh-CN')
   const client = createRpcClient(() => {})
   const rpc: RpcConnection = { ...client, features: ['chat-command-discovery'], close() {}, closed: new Promise(() => {}) }
   testCore.setState({ ...testCore.getInitialState(), rpc }, true)
@@ -41,9 +43,9 @@ beforeEach(() => {
   saveComposerDraft(conversation.id, { ...EMPTY_DRAFT, text: '/' })
 })
 
-function render(value: Conversation, inspector: 'task' | 'conversation' = 'conversation') {
+function render(value: Conversation, inspector: 'task' | 'conversation' = 'conversation', chatState = state) {
   return renderToStaticMarkup(createElement(ChatSurfaceContext.Provider, { value: { ...conversationSurface(value), inspector } },
-    createElement(ChatComposer, { conversation: value, state, onSendNow() {} })))
+    createElement(ChatComposer, { conversation: value, state: chatState, onSendNow() {} })))
 }
 
 it('continues typing at the end of an accepted suggestion', () => {
@@ -149,14 +151,35 @@ describe('Mod+Enter shortcut mode', () => {
 })
 
 describe('queued messages', () => {
+  const runNote = routineRunsNote([{
+    runId: 'synthetic-run', title: 'Synthetic routine', at: 0, outcome: 'completed',
+    result: 'Synthetic result', error: null, conversationId: null
+  }])
+  const renderQueue = (queue: ChatQueued[]) => render(
+    { ...conversation, sessionId: 'running', chat: { turn: 'running' } }, 'conversation', { ...state, queue }
+  )
+
+  it.each(['Please check the report.', '请检查报告。'])('shows the authored queue preview and hover text for %s', (authored) => {
+    setLocale('en')
+    const entry: ChatQueued = { ref: 'queued', text: runNote + authored, held: false, images: [] }
+    const single = renderQueue([entry])
+    expect(single).toContain('Send after this turn:')
+    expect(single.match(/<span class="chat-queued-text" title="([^"]*)">([^<]*)<\/span>/)?.slice(1)).toEqual([authored, authored])
+
+    const collapsed = renderQueue([entry, { ...entry, ref: 'next', text: 'One more message.' }])
+    expect(collapsed).toContain(`class="chat-queue-next">Next: <span>${authored}</span></span>`)
+    expect(entry.text).toBe(runNote + authored)
+  })
+
   it('shows an uploaded file by the name the phone sent, not its stored path', () => {
     const path = '/home/.antumi/attachments/pasted/c/uploads/abc123-report.pdf'
-    const prefix = '看一下\n\n'
+    const prefix = runNote + '看一下\n\n'
     const entry: ChatQueued = {
       ref: 'queued', text: `${prefix}${path}`, held: false, images: [],
       references: [{ start: prefix.length, end: prefix.length + path.length, target: { kind: 'file', path, relative: null, uploaded: { name: 'report.pdf', size: 12 } } }]
     }
-    expect(queuedText(entry)).toBe('看一下\n\nreport.pdf')
-    expect(queuedText(entry)).not.toContain('abc123')
+    const html = renderQueue([entry])
+    expect(html).toContain('<span class="chat-queued-text" title="看一下\n\nreport.pdf">看一下\n\nreport.pdf</span>')
+    expect(html).not.toContain('abc123')
   })
 })
