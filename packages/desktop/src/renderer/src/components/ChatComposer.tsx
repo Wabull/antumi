@@ -7,7 +7,7 @@ import { HelperStartOptions } from './HelperModelPicker'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { EditorState } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
-import { DEFAULT_CHAT_IMAGES, hasReadOnlyFence, chatReferencesIn, chatReferencesFor, hasLeadingChatReference, commandOf, type ChatReference, agentDescriptor, canReuseConversation, channelPlatform, isLocked, type ChatImage, type ChatItem, type ChatQueued, type Conversation, type SavedChatCommand } from '@antumi/protocol'
+import { DEFAULT_CHAT_IMAGES, hasReadOnlyFence, chatReferencesIn, chatReferencesFor, hasLeadingChatReference, commandOf, withoutMessageNotes, type ChatReference, agentDescriptor, canReuseConversation, channelPlatform, isLocked, type ChatImage, type ChatItem, type ChatQueued, type Conversation, type SavedChatCommand } from '@antumi/protocol'
 import { useChatImageLimit, useChatImagesSupported, useChatOptionsSupported, useCore, useFileMentionsSupported, usePastedTextSupported, useScheduleImagesSupported, useSchedulesSupported, useProductHelpEnabled, useHostKey, usePerform } from '../core-store'
 import { useComposerFiles } from '../composer-files'
 import { useComposerHistory } from '../composer-history'
@@ -97,9 +97,13 @@ export function mergeImages(first: readonly ChatImage[], second: readonly ChatIm
 
 type StateItem = Extract<ChatItem, { kind: 'state' }>
 
+function queuedDisplayText(entry: Pick<ChatQueued, 'text' | 'references'>): string {
+  return withoutMessageNotes(readMentionedText(entry.text, entry.references).text)
+}
+
 // A waiting message as its row reads it: what the user wrote, and how many passages it quotes.
-export function queuedText(entry: Pick<ChatQueued, 'text' | 'references'>): string {
-  const { quotes, body } = parseQuotes(readMentionedText(entry.text, entry.references).text)
+function queuedText(text: string): string {
+  const { quotes, body } = parseQuotes(text)
   const quoted = quotes.length ? t('ChatComposer.quotes', { value1: quotes.length }) : ''
   return `${quoted}${body}` || t('ChatComposer.imagesOnly')
 }
@@ -195,10 +199,11 @@ function QueuedRow({ entry, index, count, pending, now, onMove, onEdit, onReleas
   onNow: (ref: string) => void
   onCancel: (ref: string) => void
 }) {
+  const text = queuedDisplayText(entry)
   return (
     <>
       {index >= 0 && <span className="chat-queued-index">{index + 1}.</span>}
-      <span className="chat-queued-text" title={readMentionedText(entry.text, entry.references).text}>{queuedText(entry)}</span>
+      <span className="chat-queued-text" title={text}>{queuedText(text)}</span>
       {entry.images.length > 0 && <span className="chat-queued-images">{tr('ChatComposer.images', { value1: entry.images.length })}</span>}
       {!pending && <span className="chat-queued-actions">
         {onMove && count !== undefined && count > 1 && <>
@@ -248,7 +253,7 @@ function QueuedList({ queue, pending, held, now, ...actions }: {
       <div className="chat-queue-head">
         <button type="button" className="chat-queue-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
           <span className="chat-queue-label">{held ? t('ChatComposer.unsentMessages', { value1: queue.length }) : t('ChatComposer.queuedMessages', { value1: queue.length })}</span>
-          {!open && first && <span className="chat-queue-next">{tr('ChatComposer.next', { value1: <span>{queuedText(first)}</span> })}</span>}
+          {!open && first && <span className="chat-queue-next">{tr('ChatComposer.next', { value1: <span>{queuedText(queuedDisplayText(first))}</span> })}</span>}
           <span className="chat-tool-chevron" aria-hidden="true"><ChevronDownIcon /></span>
         </button>
         {held && first && <button type="button" className="link-button" onClick={() => actions.onRelease(first.ref)}>{t('ChatComposer.resumeSendingTheFirstMessage')}</button>}
@@ -797,7 +802,7 @@ function ComposerBody({ conversation, state, onSendNow, repairPermission, varian
       {!hidden && queuedEdits.map((entry) => (
         <button key={entry.ref} type="button" className="button ghost chat-queued-recover" disabled={!queueEditRpc || Boolean(editing)} onClick={() => {
           void recoverQueuedEdit(id, entry.ref).then((restored) => { if (restored) mentionMenu.inputProps.input.current?.focus() })
-        }}>{t('ChatDelivery.recoverQueuedEdit', { message: queuedText(entry) })}</button>
+        }}>{t('ChatDelivery.recoverQueuedEdit', { message: queuedText(queuedDisplayText(entry)) })}</button>
       ))}
       {!hidden && commandMenu.menu}
       {!hidden && mentionMenu.menu}
