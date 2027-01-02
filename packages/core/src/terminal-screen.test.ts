@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { currentLine, keystrokes, readableOutput, screenOf, unfinished } from './terminal-screen'
+import { currentLine, keystrokes, placeOf, readableOutput, sameSpot, saysGoodbye, screenOf, unfinished } from './terminal-screen'
 
 const ESC = '\x1b'
 const PASTE = `${ESC}[200~`
@@ -27,7 +27,7 @@ describe('what a terminal shows', () => {
     expect(currentLine('a\r\nroot@box:/srv# ')).toBe('root@box:/srv# ')
   })
 
-  it.each(['box$ ', 'root@box:/srv# ', '~/app % ', '❯ ', 'PS C:\\Users\\me> ', 'mysql> ', '>>> '])('takes %j for a prompt', (line) => {
+  it.each(['box$ ', 'root@box:/srv# ', '~/app % ', '❯ ', 'PS C:\\Users\\me> ', 'mysql> ', '>>> ', ' main \ue0b0 ', '▶ '])('takes %j for a prompt', (line) => {
     expect(screenOf(`out\r\n${line}`, null)).toMatchObject({ state: 'prompt', certain: false })
   })
 
@@ -39,9 +39,26 @@ describe('what a terminal shows', () => {
     expect(screenOf('out\r\nready: ', 'ready: ')).toMatchObject({ state: 'prompt', certain: true })
   })
 
-  it.each(['root@box\'s password: ', '[sudo] password for dev: ', 'Enter passphrase for key \'/k\': ', 'Verification code: ', '请输入密码：', '[sudo] senha para dev: ',
+  it.each(['root@box\'s password: ', '[sudo] password for dev: ', 'Enter passphrase for key \'/k\': ', 'Verification code: ', '请输入密码：', '[sudo] senha para dev: ', 'Enter your secret key: ', 'AWS Access Key ID [None]: ', 'Enter MFA code: ', 'API key: ', 'Enter the 6-digit code: ', 'Secret? ', '请输入密钥：',
     'Are you sure you want to continue connecting (yes/no/[fingerprint])? ', 'Please type \'yes\', \'no\' or the fingerprint: '])('leaves %j to the user', (line) => {
     expect(screenOf(`out\r\n${line}`, line).state).toBe('secret')
+  })
+
+  it('tells the machine a prompt is on, and whether two lines are the same place', () => {
+    expect(placeOf('root@prod:/srv# ')).toBe('root@prod')
+    expect(placeOf('[dev@web-1.example.com ~]$ ')).toBe('dev@web-1.example.com')
+    expect(placeOf('root@localhost:~# ')).toBeNull()
+    expect(placeOf('❯ ')).toBeNull()
+    expect(sameSpot('dev@box:~$ ', 'dev@box:/srv$ ')).toBe(true)
+    expect(sameSpot('dev@box:~$ ', 'dev@laptop:~$ ')).toBe(false)
+    expect(sameSpot('12:01 ❯ ', '12:02 ❯ ')).toBe(true)
+    expect(sameSpot('box$ ', 'prod$ ')).toBe(false)
+  })
+
+  it('hears a connection end', () => {
+    expect(saysGoodbye('logout\nConnection to prod closed.\n❯')).toBe(true)
+    expect(saysGoodbye('client_loop: send disconnect: Broken pipe')).toBe(true)
+    expect(saysGoodbye('3 connections closed')).toBe(false)
   })
 
   it('does not take a printed word for the question', () => {

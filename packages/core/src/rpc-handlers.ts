@@ -533,7 +533,7 @@ export function createRpcHandlers(
   // The user's own, once they hand one over.
   const sharedTerminals = new SharedTerminals(terminals, sessions,
     (id) => ({ agent: conversations.get(id).agent, mode: conversations.permissionModeOf(id) }),
-    (id, command, terminal) => conversations.askTerminalTyping(id, command, terminal))
+    (id, command, at, answers) => conversations.askTerminalTyping(id, command, at, answers))
   const agentDeviceApps = new AgentDeviceApps(
     (id) => conversations.get(id).agent,
     (id, device) => deviceService().checkFree(id, device),

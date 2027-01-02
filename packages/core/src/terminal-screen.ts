@@ -78,14 +78,42 @@ export function currentLine(raw: string): string {
   return drawn(printed.slice(printed.lastIndexOf('\n') + 1)).before
 }
 
-const ASKS_SECRET = /(?:pass(?:word|phrase|code|wort)|verification code|one-time|\botp\b|\bpin\b|\btoken\b|senha|contraseña|mot de passe|пароль|パスワード|비밀번호|암호|密\s*码|口\s*令|验证码|动态码)[^:：\n]{0,120}[:：]\s*$/i
+const ASKS_SECRET = /(?:pass(?:word|phrase|code|wort)|\b(?:one-time|[mt]?otp|mfa|2fa|pin|tokens?|secrets?|credentials?)\b|\b(?:api|access|secret|private|license|recovery|security|auth\w*|verification|backup|login|sms|email)[ _-]?(?:keys?|codes?)\b|\benter (?:the |your |a )?(?:\d+-digit )?code\b|senha|contraseña|mot de passe|пароль|パスワード|비밀번호|암호|密\s*码|口\s*令|验证码|动态码|安全码|授权码|[密秘]钥|凭[证据])[^:：?？\n]{0,120}[:：?？]\s*$/i
 const ASKS_HOST_KEY = /\(yes\/no(?:\/\[fingerprint\])?\)\??\s*$|'yes', 'no' or the fingerprint:\s*$/i
 // A digit before % is a progress figure.
-const LOOKS_LIKE_PROMPT = /(?:[$#❯➜»✗✔λ]|(?:^|[^\d\s])\s?%|[^>\s]>|^>>>)\s*$/
+// The private-use range is where prompt themes keep their arrows.
+const LOOKS_LIKE_PROMPT = /(?:[$#❯➜»✗✔λ▶►›⟩⮞\ue000-\uf8ff]|(?:^|[^\d\s])\s?%|[^>\s]>|^>>>)\s*$/
 
 // A shell waiting for the rest of a command (an open quote, a loop): a bare >, or what zsh, mysql and
 // Python call it. What is typed next goes on with that command.
 const WANTS_MORE = /^\s*(?:>|->|\.\.\.|(?:[a-z]+ )*(?:[dbs]?quote|(?:dash|no)?heredoc|cmdsubst|braceparam|math|pipe|cmdand|cmdor|cursh|subsh|array|function|for|foreach|while|until|repeat|select|case|if|then|elif|else|try|always)>)\s*$/
+
+// The account and machine a prompt names, or null for one that does not say. localhost is every machine.
+export function placeOf(prompt: string): string | null {
+  const place = /(?<![\w.@/-])[\w.+-]+@([\w][\w.-]*)/.exec(prompt)
+  return place && !/^localhost\b/i.test(place[1] ?? '') ? place[0] : null
+}
+
+// Whether two lines are the same place to type: the same account and machine, or where neither says, the
+// same line, a clock in it aside.
+export function sameSpot(one: string, other: string): boolean {
+  const places = [placeOf(one), placeOf(other)]
+  return places[0] || places[1] ? places[0] === places[1] : steady(one) === steady(other)
+}
+
+export function steady(line: string): string {
+  return line.replace(/\d/g, '0').trimEnd()
+}
+
+// What ssh and its like say as a connection ends: the shell after it is another machine's.
+export function saysGoodbye(output: string): boolean {
+  return /\bConnection to \S+ closed|\bConnection (?:reset|closed) by |client_loop: send disconnect|Broken pipe|\bmosh did not shut down|\[mosh is exiting/i.test(output)
+}
+
+// Commands after which the shell may be another account's or machine's.
+export function mayMove(command: string): boolean {
+  return /\b(?:ssh|mosh|telnet|su|sudo|doas|exec|attach|run|chroot|nsenter|wsl|machinectl|login|logout|exit|newgrp|screen|tmux)\b/.test(command)
+}
 
 export type Screen = { state: ScreenState; line: string; certain: boolean }
 

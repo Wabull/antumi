@@ -68,8 +68,8 @@ describe('SharedTerminals', () => {
   let asked: string[]
   let decide: () => Promise<ChatDecision>
   let shared: SharedTerminals
-  const create = () => new SharedTerminals(terminals, host.daemon, () => caller, (_id, command, terminal) => {
-    asked.push(`${command} @ ${terminal}`)
+  const create = () => new SharedTerminals(terminals, host.daemon, () => caller, (_id, command, at, answers) => {
+    asked.push(`${at} ${command}${answers ? ' (answer)' : ''}`)
     return decide()
   }, TIMES)
   const echo = (output: string, prompt = 'box$ ') => { host.reply = (keys, print) => print(`${keys.replace('\r', '\r\n')}${output}${prompt}`) }
@@ -159,6 +159,40 @@ describe('SharedTerminals', () => {
     expect(await shared.type(CHAT, shell.id, 'ls')).toMatchObject({ outcome: 'typed' })
   })
 
+  it('shows where it stands first when the connection ended by itself', async () => {
+    host.print(shell.sessionId, '\r\nroot@prod:~# ')
+    await shared.read(CHAT, shell.id)
+    host.print(shell.sessionId, '\r\nConnection to prod closed by remote host.\r\ndev@box:~$ ')
+    expect(await shared.type(CHAT, shell.id, 'rm -rf build')).toMatchObject({ outcome: 'unseen', output: { shared: { line: 'dev@box:~$ ' } } })
+    // The prompts may well look the same.
+    host.print(shell.sessionId, '\r\n❯ ')
+    await shared.read(CHAT, shell.id)
+    host.print(shell.sessionId, '\r\nConnection to prod closed.\r\n❯ ')
+    expect(await shared.type(CHAT, shell.id, 'rm -rf build')).toMatchObject({ outcome: 'unseen' })
+    expect(host.written).toEqual([])
+  })
+
+  it('gives a program only what the agent\'s own asked, once it was read', async () => {
+    host.print(shell.sessionId, 'drop\r\nDrop it? [y/N] ')
+    expect(await typeSeen('y')).toMatchObject({ outcome: 'held', output: { shared: { state: 'running' } } })
+    host.print(shell.sessionId, '\r\nbox$ ')
+    host.reply = (_keys, print) => print('drop\r\nDrop 5 tables? [y/N] ')
+    await typeSeen('drop')
+    host.print(shell.sessionId, '\r\nDrop 500 tables? [y/N] ')
+    expect(await shared.type(CHAT, shell.id, 'y')).toMatchObject({ outcome: 'unseen' })
+    // It ended meanwhile: the answer would be a command.
+    host.print(shell.sessionId, '\r\nbox$ ')
+    expect(await shared.type(CHAT, shell.id, 'y')).toMatchObject({ outcome: 'unseen' })
+    expect(host.written).toEqual(['drop\r'])
+  })
+
+  it('does not go on with a line the user left before core started again', async () => {
+    host.print(shell.sessionId, 'rm -rf imp')
+    shared = create()
+    expect(await typeSeen('ls')).toMatchObject({ outcome: 'held' })
+    expect(host.written).toEqual([])
+  })
+
   it('does not take a key a pager swallowed for a line left unfinished', async () => {
     shared.typed(shell.sessionId, 'q')
     await new Promise((resolve) => setTimeout(resolve, TIMES.typingMs))
@@ -231,7 +265,7 @@ describe('SharedTerminals', () => {
       decide = async () => 'allowForSession'
       await shared.type(CHAT, shell.id, 'pwd')
       await shared.type(CHAT, shell.id, 'id')
-      expect(asked).toEqual(['ls @ box', 'pwd @ box'])
+      expect(asked).toEqual(['box · box$ ls', 'box · box$ pwd'])
       const other = await terminals.openSsh('db')
       host.print(other.sessionId, 'db$ ')
       shared.share(other.id, CHAT)
@@ -241,7 +275,7 @@ describe('SharedTerminals', () => {
       shared.share(shell.id, null)
       shared.share(shell.id, CHAT)
       await typeSeen('id')
-      expect(asked.slice(2)).toEqual(['id @ db', 'id @ box'])
+      expect(asked.slice(2)).toEqual(['db · db$ id', 'box · box$ id'])
     })
 
     it('types nothing on a no, and nothing while the answer is out', async () => {
@@ -256,16 +290,67 @@ describe('SharedTerminals', () => {
     })
 
     it('looks again once the user said yes, and keeps that yes', async () => {
+      host.print(shell.sessionId, '\r\ndev@box:~$ ')
       await shared.read(CHAT, shell.id)
-      decide = async () => {
-        shared.typed(shell.sessionId, 'cd /\r')
-        host.print(shell.sessionId, 'cd /\r\nbox:/$ ')
+      const go = (to: string) => async (): Promise<ChatDecision> => {
+        shared.typed(shell.sessionId, 'on\r')
+        host.print(shell.sessionId, `on\r\n${to}`)
         return 'allow'
       }
+      decide = go('dev@box:/$ ')
       expect(await shared.type(CHAT, shell.id, 'ls')).toMatchObject({ outcome: 'unseen' })
       expect(host.written).toEqual([])
       expect(await shared.type(CHAT, shell.id, 'ls')).toMatchObject({ outcome: 'typed' })
       expect(asked).toHaveLength(1)
+      // But not where the terminal has become another machine's.
+      await shared.read(CHAT, shell.id)
+      host.print(shell.sessionId, '\r\ndev@box:~$ ')
+      await shared.read(CHAT, shell.id)
+      decide = go('root@prod:~# ')
+      expect(await shared.type(CHAT, shell.id, 'reboot')).toMatchObject({ outcome: 'unseen' })
+      decide = async () => 'deny'
+      expect(await shared.type(CHAT, shell.id, 'reboot')).toEqual({ outcome: 'denied' })
+      expect(asked.slice(1)).toEqual(['box · dev@box:~$ reboot', 'box · root@prod:~# reboot'])
+      expect(host.written).toEqual(['ls\r'])
+    })
+
+    it('holds a yes for the terminal to the machine it was given on', async () => {
+      const at = async (prompt: string, command: string) => {
+        shared.typed(shell.sessionId, 'x\r')
+        host.print(shell.sessionId, `x\r\n${prompt}`)
+        echo('', prompt)
+        asked = []
+        expect(await typeSeen(command)).toMatchObject({ outcome: 'typed' })
+        return asked.length
+      }
+      decide = async () => 'allowForSession'
+      expect(await at('dev@box:~$ ', 'ls')).toBe(1)
+      expect(await at('dev@box:/srv$ ', 'ls')).toBe(0)
+      expect(await at('root@prod:~# ', 'reboot')).toBe(1)
+      expect(await at('dev@box:~$ ', 'id')).toBe(0)
+      // A prompt that does not say where it is: anything the user ran may have moved it.
+      expect(await at('❯ ', 'ls')).toBe(1)
+      asked = []
+      await shared.type(CHAT, shell.id, 'pwd')
+      expect(asked).toEqual([])
+      expect(await at('❯ ', 'ls')).toBe(1)
+      asked = []
+      await shared.type(CHAT, shell.id, 'ssh prod')
+      await shared.type(CHAT, shell.id, 'reboot')
+      expect(asked).toEqual(['box · ❯ reboot'])
+    })
+
+    it('asks about each answer to a program, whatever the terminal is allowed', async () => {
+      decide = async () => 'allowForSession'
+      host.reply = (_keys, print) => print('drop\r\nDrop it? [y/N] ')
+      await typeSeen('drop')
+      host.reply = (_keys, print) => print('y\r\nReally? [y/N] ')
+      await shared.type(CHAT, shell.id, 'y')
+      echo('')
+      await shared.type(CHAT, shell.id, 'y')
+      expect(asked).toEqual(['box · box$ drop', 'box · Drop it? [y/N] y (answer)', 'box · Really? [y/N] y (answer)'])
+      await shared.type(CHAT, shell.id, 'ls')
+      expect(asked).toHaveLength(3)
     })
 
     it('types nothing in a terminal taken back while the user was asked', async () => {

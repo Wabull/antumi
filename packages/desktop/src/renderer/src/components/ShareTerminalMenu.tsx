@@ -43,6 +43,7 @@ function ShareTerminalMenu({ terminal, onClose }: { terminal: Terminal; onClose:
             <li>{t('ShareTerminal.sees')}</li>
             <li>{workspaceReadOnlyFor(usable) ? t('ShareTerminal.readsOnly') : t('ShareTerminal.types')}</li>
             <li>{t('ShareTerminal.secrets')}</li>
+            <li>{t('ShareTerminal.fullScreen')}</li>
           </ul>
         )}
         <button type="button" className="button primary" disabled={!usable || busy} autoFocus onClick={() => usable && void share(usable.id)}>{t('ShareTerminal.share')}</button>

@@ -29,7 +29,7 @@ export class AntumiRequests {
         requestId: record.requestId,
         ...shown(ask),
         toolItemId: null,
-        decisions: ['allow', 'allowForSession', 'deny'],
+        decisions: ask.kind === 'terminal-type' && ask.answers ? ['allow', 'deny'] : ['allow', 'allowForSession', 'deny'],
         ...(ask.kind === 'browser-host' ? { choices: siteChoices(ask.host) } : {}),
         resolution: null
       }, record.at)
@@ -52,8 +52,8 @@ function shown(ask: AntumiAsk): { tool: string; title: string; detail: string } 
     case 'browser-host': return { tool: BROWSER_HOST_TOOL, title: ask.host, detail: ask.url }
     case 'browser-upload': return { tool: BROWSER_UPLOAD_TOOL, title: ask.site, detail: ask.files.join('\n') }
     case 'terminal-run': return { tool: TERMINAL_RUN_TOOL, title: ask.command, detail: ask.cwd }
-    // Where it goes is in the title too: a notice or a short card shows nothing else.
-    case 'terminal-type': return { tool: TERMINAL_TYPE_TOOL, title: `${ask.detail} $ ${ask.title}`, detail: ask.detail }
+    // Where it goes is in the title too, as it will stand in the terminal: a notice or a short card shows nothing else.
+    case 'terminal-type': return { tool: TERMINAL_TYPE_TOOL, title: `${ask.at} ${ask.command}`, detail: ask.at }
     case 'task-repositories': return { tool: TASK_CALL_TOOLS.dispatch, title: ask.repositories[0] ?? '', detail: ask.repositories.join('\n') }
     case 'pull-request': return { tool: PULL_REQUEST_TOOLS.create, title: ask.title, detail: ask.detail }
     // By the name clients know its calls by.

@@ -101,15 +101,15 @@ const SHARED_STATE: Record<NonNullable<TerminalOutput['shared']>['state'], strin
   prompt: '停在提示符，可以敲下一条命令。命令的退出码看不到，需要时敲 echo $?',
   running: '没有回到提示符：可能还在运行，或在等输入（如引号没闭合）。这时敲的内容会发给正在运行的程序；用 terminal_read 加 wait 等它',
   secret: '在等密码、验证码或确认，你不能代填：请用户在终端里输入，然后再读一次',
-  screen: '开着占满屏幕的程序（如 vim、top），不能往里敲命令：请用户先退出它',
+  screen: '开着占满屏幕的程序（如 tmux、vim、top），看不到画面，也不能往里敲命令：请用户先退出它，或换一个不在 tmux 里的终端',
   ended: '已经结束，不能再用'
 }
 
 // A terminal of the user's as the model reads it: which machine it is on now, only its own line can tell.
 export function describeShared(output: TerminalOutput): string {
   if (!output.shared) return describeOutput(output)
-  const { title, ssh, state, line } = output.shared
-  return `终端：${ssh ? `${ssh}（SSH）` : title}\n状态：${SHARED_STATE[state]}${line.trim() ? `\n当前行：${line}` : ''}${output.truncated ? '\n（只保留了最后一部分输出）' : ''}\n\n${output.output.trim() ? output.output : '（没有输出）'}`
+  const { title, ssh, state, line, at } = output.shared
+  return `终端：${ssh ?? title}${at ? ` · ${at}` : ''}${ssh ? '（SSH）' : ''}\n状态：${SHARED_STATE[state]}${line.trim() ? `\n当前行：${line}` : ''}${output.truncated ? '\n（只保留了最后一部分输出）' : ''}\n\n${output.output.trim() ? output.output : '（没有输出）'}`
 }
 
 const HOW_TO_SHARE = '需要用某个终端时，请用户在终端面板里选中它，点「交给智能体」。'
@@ -142,8 +142,8 @@ export function terminalToolsOverCore(withCore: WithCore, conversationId: string
     const typed = await withCore((rpc) => rpc.call('terminals.type', { conversationId, id, command }))
     switch (typed.outcome) {
       case 'typed': return { text: `已在用户交给你的终端里敲下这条命令。\n${describeShared(typed.output)}` }
-      case 'unseen': return { text: `没有敲：这个终端里有你还没读过的内容（用户可能刚操作过）。先看下面的内容，命令仍然合适再调用一次。\n${describeShared(typed.output)}` }
-      case 'held': return { text: `没有敲。\n${describeShared(typed.output)}`, isError: true }
+      case 'unseen': return { text: `没有敲：这个终端里有你还没读过的变化（用户可能刚操作过，也可能连接断开、回到了另一台机器）。先看下面的内容和当前行，命令仍然合适再调用一次。\n${describeShared(typed.output)}` }
+      case 'held': return { text: `没有敲。${typed.output.shared?.state === 'running' ? '终端里正在运行的不是你敲的命令，或有一行用户没输完的内容：请用户处理，回到提示符后再敲。' : ''}\n${describeShared(typed.output)}`, isError: true }
       case 'busy': return { text: '没有敲：用户正在这个终端里输入，或有一行没敲完的内容。稍后再试，或请用户先处理那一行。', isError: true }
       case 'awaiting': return { text: '等待用户确认：已在对话里请用户确认这条命令。先停下，等用户同意后再用同样的命令调用一次。' }
       case 'denied': return { text: '用户没有同意敲这条命令。', isError: true }

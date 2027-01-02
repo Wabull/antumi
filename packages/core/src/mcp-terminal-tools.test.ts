@@ -64,11 +64,14 @@ describe('terminal tools', () => {
       // The chat's row reads these two lines (typedTerminal in the desktop).
       expect(text).toMatch(/^已在用户交给你的终端里敲下这条命令。\n终端：box（SSH）\n状态：停在提示符/)
       expect(isError).toBeUndefined()
+      const onward = fakeCore({ 'terminals.type': { outcome: 'typed', output: { ...shown, shared: { ...shown.shared, at: 'root@prod' } } } })
+      expect((await terminalToolsOverCore(onward.withCore, 'conv').call('type', { command: 'ls', id: ID })).text).toContain('\n终端：box · root@prod（SSH）\n')
     })
 
     it.each([
       [{ outcome: 'unseen', output: shown }, '没有敲：', undefined],
       [{ outcome: 'held', output: { ...shown, shared: { ...shown.shared, state: 'secret' } } }, '你不能代填', true],
+      [{ outcome: 'held', output: { ...shown, shared: { ...shown.shared, state: 'running' } } }, '正在运行的不是你敲的命令', true],
       [{ outcome: 'busy' }, '没有敲：', true],
       [{ outcome: 'awaiting' }, '等待用户确认', undefined],
       [{ outcome: 'denied' }, '用户没有同意', true]
@@ -81,6 +84,9 @@ describe('terminal tools', () => {
     it('takes one line only', () => {
       expect(TERMINAL_ARGUMENTS.type.safeParse({ command: 'ls\nrm x', id: ID }).success).toBe(false)
       expect(TERMINAL_ARGUMENTS.type.safeParse({ command: 'ls\x03', id: ID }).success).toBe(false)
+      // What would not show, or would show in another order, on the card the user allows it by.
+      for (const command of ['ls \u202e/fr- mr', 'ls\u200b', 'ls\u009b', 'ls\u2028rm', 'ls\u{e0041}']) expect(TERMINAL_ARGUMENTS.type.safeParse({ command, id: ID }).success).toBe(false)
+      expect(TERMINAL_ARGUMENTS.type.safeParse({ command: 'echo "中文 ✔️ é"', id: ID }).success).toBe(true)
       expect(TERMINAL_ARGUMENTS.run.safeParse({ command: 'ls\npwd' }).success).toBe(true)
       expect(TERMINAL_ARGUMENTS.type.safeParse({ command: 'ls', id: 'box' }).success).toBe(false)
     })

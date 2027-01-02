@@ -4263,9 +4263,11 @@ export interface MessageValues {
   "ChatRequestCards.allowSiteAlways": NoValues
   "ChatRequestCards.allowedSiteAlways": NoValues
   "ChatRequestCards.runOnce": NoValues
+  "ChatRequestCards.typeOnce": NoValues
   "ChatRequestCards.allowTerminalCommandsForThisConversation": NoValues
   "ChatRequestCards.allowTypingInThisTerminal": NoValues
   "ChatRequestCards.typedInYourTerminal": { terminal: unknown }
+  "ChatRequestCards.typedToProgram": { terminal: unknown }
   "ChatRequestCards.allowUploadsToSiteForThisConversation": NoValues
   "ChatRequestCards.allowedDoNotAskAgainInThisConversation": NoValues
   "ChatRequestCards.cancelled": NoValues
@@ -4277,6 +4279,7 @@ export interface MessageValues {
   "ChatRequestCards.agentWantsTaskInRepositories": NoValues
   "ChatRequestCards.repositoriesRunOutsideSandbox": NoValues
   "ChatRequestCards.agentWantsToRunInTheTerminal": { value1: unknown }
+  "ChatRequestCards.agentWantsToTypeInTheTerminal": { value1: unknown }
   "ChatRequestCards.approvalNeeded": { value1: unknown }
   "ChatRequestCards.whyAgentIsAsking": { value1: unknown }
   "ChatRequestCards.pluginRefused": { name: unknown; reason: unknown }
@@ -6166,6 +6169,7 @@ export interface MessageValues {
   "ShareTerminal.types": NoValues
   "ShareTerminal.readsOnly": NoValues
   "ShareTerminal.secrets": NoValues
+  "ShareTerminal.fullScreen": NoValues
   "ShareTerminal.sharedWith": { title: unknown }
   "ShareTerminal.sharedHint": NoValues
   "ShareTerminal.takeBack": NoValues

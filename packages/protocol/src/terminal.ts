@@ -76,7 +76,9 @@ export const TerminalOutput = z.object({
     ssh: z.string().nullable(),
     state: z.enum(['prompt', 'running', 'secret', 'screen', 'ended']),
     // The line being written, up to the cursor: which machine a nested ssh is on shows only here.
-    line: z.string()
+    line: z.string(),
+    // The account and machine a command was typed at, where the prompt named them.
+    at: z.string().optional()
   }).optional()
 })
 export type TerminalOutput = z.infer<typeof TerminalOutput>
@@ -103,8 +105,11 @@ export const TerminalTyped = z.discriminatedUnion('outcome', [
 ])
 export type TerminalTyped = z.infer<typeof TerminalTyped>
 
-// One line, as typing it and pressing Enter takes it: a control character would be a key of its own.
-export const TypedCommand = z.string().trim().min(1).max(4000).regex(/^[^\x00-\x1f\x7f]*$/)
+// One line, as typing it and pressing Enter takes it: a control character would be a key of its own, and
+// one that does not show, or turns the text around, would have the user allow another command than they read.
+export const TypedCommand = z.string().trim().min(1).max(4000)
+  .regex(/^[^\x00-\x1f\x7f-\x9f]*$/, 'one line, without control characters')
+  .regex(/^[^\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u2028-\u202e\u2060-\u206f\u3164\ufe00-\ufe0e\ufeff\uffa0\u{e0000}-\u{e0fff}]*$/u, 'without characters that do not show or that turn the text around')
 
 // What a conversation may reach: the terminals handed to it, and how many others are open that the
 // user could hand over (never which).

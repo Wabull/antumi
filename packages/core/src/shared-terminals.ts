@@ -4,12 +4,14 @@ import { TERMINAL_DECISION_WAIT_MS } from './agent-terminals'
 import type { SessionHost } from './daemon-client'
 import { LateAnswers } from './late-answers'
 import { Rejection } from './rejection'
-import { keystrokes, readableOutput, screenOf, unfinished, type Screen } from './terminal-screen'
+import { keystrokes, mayMove, placeOf, readableOutput, sameSpot, saysGoodbye, screenOf, steady, unfinished, type Screen } from './terminal-screen'
 import type { TerminalService } from './terminal-service'
 
 const DEFAULT_TAIL = 8000
 // Beside a command that was not typed: enough to see why, short of the whole terminal again.
 const HELD_TAIL = 2000
+// Of the line a terminal stands at, on the user's card.
+const SHOWN_LINE = 160
 // As much as the daemon keeps of a terminal.
 const KEPT_CHARS = 512 * 1024
 const CTRL_C = '\x03'
@@ -33,8 +35,9 @@ const TIMES = {
 type Typing = { at: number; pending: string }
 // What the agent a terminal is handed to knows of it. handed: which hand-over, so that a yes given in an
 // earlier one does not count. prompt: the line as last seen with the shell waiting. own: what runs is the
-// agent's.
-type Known = { handed: number; seen: boolean; told: TerminalOutputState | null; prompt: string | null; own: boolean; typing: boolean }
+// agent's. line, end: the line it was last shown, and how far the output had come. moves: how often the
+// shell may have become another machine's, for prompts that do not say which they are on.
+type Known = { handed: number; seen: boolean; told: TerminalOutputState | null; prompt: string | null; own: boolean; typing: boolean; line: string; end: number; moves: number }
 type TerminalOutputState = NonNullable<TerminalOutput['shared']>['state']
 
 // A terminal's output as it comes, from what the daemon kept of it on.
@@ -120,13 +123,15 @@ export class SharedTerminals {
   private readonly unspent = new Set<string>()
   private readonly times: typeof TIMES
   private handed = 0
+  private asks = 0
   private forgetting = false
 
   constructor(
     private readonly terminals: Pick<TerminalService, 'list' | 'share'>,
     private readonly daemon: SessionHost,
     private readonly caller: (conversationId: string) => { agent: AgentKind; mode: ChatPermissionMode | null },
-    private readonly ask: (conversationId: string, command: string, terminal: string) => Promise<ChatDecision>,
+    // at: the terminal and the line it stands at. answers: a program there gets it, not a shell.
+    private readonly ask: (conversationId: string, command: string, at: string, answers: boolean) => Promise<ChatDecision>,
     times: Partial<typeof TIMES> = {}
   ) {
     this.times = { ...TIMES, ...times }
@@ -172,7 +177,10 @@ export class SharedTerminals {
     if (!known) return
     known.seen = false
     // Entering the password a command of the agent's asked for leaves the command its own.
-    if (/[\r\n]/.test(keys) && known.told !== 'secret') known.own = false
+    if (/[\r\n]/.test(keys) && known.told !== 'secret') {
+      known.own = false
+      known.moves++
+    }
   }
 
   async read(conversationId: string, id: string, tail?: number, wait = 0): Promise<TerminalOutput> {
@@ -199,16 +207,23 @@ export class SharedTerminals {
     try {
       const printed = new Printed(this.daemon, terminal.sessionId)
       return await printed.follow(async () => {
-        const before = await this.held(conversationId, terminal, printed)
-        if (before) return before
-        const once = JSON.stringify([id, known.handed, command])
+        const before = await this.look(conversationId, terminal, printed)
+        if ('outcome' in before) return before
+        // A yes is for where the terminal stood: another machine, or another question, is asked about anew.
+        const answers = before.state === 'running'
+        const spot = answers ? ['answers', before.line] : placeOf(before.line) ?? [known.moves, steady(before.line)]
+        const once = JSON.stringify([id, known.handed, spot, command])
         if (mode !== agentBypassMode(agent) && !this.unspent.has(once)) {
-          const answer = await this.answers.settle(JSON.stringify([conversationId, id, known.handed]), once, () => this.ask(conversationId, command, terminal.ssh ?? terminal.cwd))
+          const ask = () => this.ask(conversationId, command, this.standing(terminal, before.line), answers)
+          const answer = answers
+            // What a program asks is answered one at a time, whatever the terminal is allowed.
+            ? await this.answers.settle(`${once}#${++this.asks}`, once, () => ask().then((decision) => decision === 'deny' ? decision : 'allow'))
+            : await this.answers.settle(JSON.stringify([conversationId, id, known.handed, spot]), once, ask)
           if (answer !== 'allowed') return { outcome: answer }
           this.unspent.add(once)
           // The user may have gone on in it, or taken it back, before they answered.
-          const after = await this.held(conversationId, terminal, printed)
-          if (after) return after
+          const after = await this.look(conversationId, terminal, printed)
+          if ('outcome' in after) return after
         }
         this.unspent.delete(once)
         return { outcome: 'typed', output: await this.enter(conversationId, terminal, known, printed, command) }
@@ -216,6 +231,12 @@ export class SharedTerminals {
     } finally {
       known.typing = false
     }
+  }
+
+  // The terminal by its name and the line it stands at, which alone says the machine after a nested ssh.
+  private standing(terminal: Terminal, line: string): string {
+    const shown = line.trim()
+    return `${terminal.ssh ?? terminal.title}${shown ? ` · ${shown.length > SHOWN_LINE ? `…${shown.slice(-SHOWN_LINE)}` : shown}` : ''}`
   }
 
   // Ctrl+C, for a command the agent typed itself: what the user runs there is theirs to stop.
@@ -235,7 +256,7 @@ export class SharedTerminals {
 
   private knownOf({ sessionId }: Terminal): Known {
     this.forgetEnded()
-    const known = this.known.get(sessionId) ?? { handed: ++this.handed, seen: false, told: null, prompt: null, own: false, typing: false }
+    const known = this.known.get(sessionId) ?? { handed: ++this.handed, seen: false, told: null, prompt: null, own: false, typing: false, line: '', end: 0, moves: 0 }
     this.known.set(sessionId, known)
     return known
   }
@@ -251,9 +272,9 @@ export class SharedTerminals {
     return typing.pending !== ''
   }
 
-  // Why no command can be typed right now, or null. Nothing is waited for after the last look, so what
-  // holds here holds for the keys sent next.
-  private async held(conversationId: string, terminal: Terminal, printed: Printed): Promise<TerminalTyped | null> {
+  // Where a command can be typed right now, or why it cannot. Nothing is waited for after the last look, so
+  // what holds here holds for the keys sent next.
+  private async look(conversationId: string, terminal: Terminal, printed: Printed): Promise<Screen | TerminalTyped> {
     const until = Date.now() + this.times.busyMs
     const known = this.knownOf(terminal)
     while (this.beingTypedIn(terminal.sessionId, screenOf(printed.raw, known.prompt))) {
@@ -262,9 +283,22 @@ export class SharedTerminals {
     }
     this.require(conversationId, terminal.id)
     const screen = screenOf(printed.raw, known.prompt)
-    const unseen = !known.seen
-    if (!unseen && !printed.exited && screen.state !== 'secret' && screen.state !== 'screen') return null
+    const unseen = !known.seen || this.changed(known, printed, screen)
+    // Only a program the agent started takes its input: what else runs is the user's, or is half a line of theirs.
+    const open = screen.state === 'prompt' || (screen.state === 'running' && known.own)
+    if (!unseen && !printed.exited && open) return screen
     return { outcome: unseen ? 'unseen' : 'held', output: this.told(terminal, printed, screen, printed.raw, HELD_TAIL) }
+  }
+
+  // Whether it stands elsewhere than the agent was last shown, with nobody having typed: a connection that
+  // ended, a program that did, or its next question.
+  private changed(known: Known, printed: Printed, screen: Screen): boolean {
+    if (screen.state !== known.told) return true
+    if (screen.state === 'running') return screen.line !== known.line
+    if (screen.state !== 'prompt') return false
+    const left = saysGoodbye(readableOutput(printed.since(known.end), HELD_TAIL).text)
+    if (left) known.moves++
+    return left || !sameSpot(screen.line, known.line)
   }
 
   private async enter(conversationId: string, terminal: Terminal, known: Known, printed: Printed, command: string): Promise<TerminalOutput> {
@@ -272,10 +306,11 @@ export class SharedTerminals {
     const before = screenOf(printed.raw, known.prompt)
     if (before.state === 'prompt') known.prompt = before.line
     known.own = true
+    if (mayMove(command)) known.moves++
     await this.daemon.request('write', { sessionId: terminal.sessionId, data: `${command}\r` })
     const screen = await this.settled(printed, Date.now() + this.times.typedMs, this.times.quietMs, () => this.entered(printed, from, known.prompt))
     if (!this.has(conversationId, terminal.id)) throw new Rejection('terminal-taken-back', '命令已经敲进去了，但用户随后收回了这个终端，结果你看不到了。')
-    return this.told(terminal, printed, screen, printed.since(from), undefined, command)
+    return this.told(terminal, printed, screen, printed.since(from), undefined, { command, at: before.state === 'prompt' ? placeOf(before.line) : null })
   }
 
   // Waits until the terminal stands still: at a prompt, sooner at the very one it came from; waiting for
@@ -304,24 +339,26 @@ export class SharedTerminals {
   }
 
   // What the agent is given, which it has then seen.
-  private told(terminal: Terminal, printed: Printed, screen: Screen, raw: string, tail = DEFAULT_TAIL, command?: string): TerminalOutput {
+  private told(terminal: Terminal, printed: Printed, screen: Screen, raw: string, tail = DEFAULT_TAIL, typed?: { command: string; at: string | null }): TerminalOutput {
     const known = this.knownOf(terminal)
     const state = printed.exited ? 'ended' : screen.state
     const { text, truncated } = readableOutput(raw, tail)
     known.seen = true
     known.told = state
+    known.line = screen.line
+    known.end = printed.end
     if (state === 'prompt') {
       known.prompt = screen.line
       known.own = false
     }
     return {
       id: terminal.id,
-      command: command ?? terminal.title,
+      command: typed?.command ?? terminal.title,
       output: text,
       truncated: truncated || (raw === printed.raw && printed.cut),
       running: !printed.exited,
       exitCode: null,
-      shared: { title: terminal.title, ssh: terminal.ssh ?? null, state, line: screen.line }
+      shared: { title: terminal.title, ssh: terminal.ssh ?? null, state, line: screen.line, ...(typed?.at ? { at: typed.at } : {}) }
     }
   }
 }

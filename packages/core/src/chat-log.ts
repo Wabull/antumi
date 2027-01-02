@@ -42,7 +42,8 @@ const LogLine = z.discriminatedUnion('dir', [
       z.object({ kind: z.literal('browser-upload'), site: z.string(), files: z.array(z.string()) }),
       z.object({ kind: z.literal('terminal-run'), command: z.string(), cwd: z.string() }),
       z.object({ kind: z.literal('task-repositories'), repositories: z.array(z.string()) }),
-      z.object({ kind: z.enum(['pull-request', 'device-app', 'terminal-type']), title: z.string(), detail: z.string() })
+      z.object({ kind: z.enum(['pull-request', 'device-app']), title: z.string(), detail: z.string() }),
+      z.object({ kind: z.literal('terminal-type'), command: z.string(), at: z.string(), answers: z.boolean() })
     ])
   }),
   z.object({

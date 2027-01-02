@@ -4629,9 +4629,9 @@ export class ConversationService {
     return this.askInChat(id, { kind: 'terminal-run', command, cwd }).then((answer) => answer.decision)
   }
 
-  // And whether it may be typed in a terminal the user handed over, named as they know it.
-  askTerminalTyping(id: string, command: string, terminal: string): Promise<ChatDecision> {
-    return this.askInChat(id, { kind: 'terminal-type', title: command, detail: terminal }).then((answer) => answer.decision)
+  // And whether it may be typed in a terminal the user handed over, at the line it stands at.
+  askTerminalTyping(id: string, command: string, at: string, answers: boolean): Promise<ChatDecision> {
+    return this.askInChat(id, { kind: 'terminal-type', command, at, answers }).then((answer) => answer.decision)
   }
 
   // Asks the user, in the running chat, whether a task may go to these repositories inside the

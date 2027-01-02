@@ -41,11 +41,18 @@ describe('approval card', () => {
     }
   })
   it('names the user\'s terminal a command would be typed in, apart from the command', () => {
-    const item: ApprovalItem = { ...approval, requestId: 'antumi:terminal-type:1', tool: 'antumi_terminal_type', title: 'box $ systemctl restart web', detail: 'box', toolItemId: null, decisions: ['allow', 'allowForSession', 'deny'] }
+    const item: ApprovalItem = { ...approval, requestId: 'antumi:terminal-type:1', tool: 'antumi_terminal_type', title: 'box · root@web:~# systemctl restart web', detail: 'box · root@web:~#', toolItemId: null, decisions: ['allow', 'allowForSession', 'deny'] }
     const html = renderToStaticMarkup(createElement(ChatApprovalCard, { conversationId: 'conversation', item, tool: undefined }))
     expect(html).toContain('<pre>systemctl restart web</pre>')
-    expect(html).toContain('会敲进你交出的终端「box」')
-    expect(html).toContain('允许在这个终端里输入')
+    expect(html).toContain('在当前这一行执行：box · root@web:~#')
+    expect(html).toContain('在这台机器上不再问')
+    // What goes to a running program is told apart, and answered one at a time.
+    const answer: ApprovalItem = { ...item, title: 'box · Drop it? [y/N] y', detail: 'box · Drop it? [y/N]', decisions: ['allow', 'deny'] }
+    const asked = renderToStaticMarkup(createElement(ChatApprovalCard, { conversationId: 'conversation', item: answer, tool: undefined }))
+    expect(asked).toContain('<pre>y</pre>')
+    expect(asked).toContain('正在运行的程序，它停在：box · Drop it? [y/N]')
+    expect(asked).toContain('输入这一次')
+    expect(asked).not.toMatch(/不再问|运行这一次/)
   })
   it('says what an agent would do with an app in an emulator, and on which, in one line', () => {
     const item: ApprovalItem = { ...approval, requestId: 'antumi:device-app:1', tool: 'antumi.device_app', title: 'install · /tmp/Demo.app · iPhone 16', detail: 'iPhone 16', toolItemId: null }

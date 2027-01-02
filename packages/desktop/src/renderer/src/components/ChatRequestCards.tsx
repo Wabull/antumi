@@ -39,7 +39,7 @@ const REPOSITORIES_DECISION_LABEL: Record<ChatDecision, string> = localized(() =
 // or the agent's own permission prompt for the tool (the command is in the call's input).
 function terminalCommand(item: Extract<ChatItem, { kind: 'approval' }>, input: string | null | undefined): string | null {
   // Its title has where it goes before the command, which the card says by itself.
-  if (item.tool === TERMINAL_TYPE_TOOL) return item.title.slice(item.title.startsWith(`${item.detail} $ `) ? `${item.detail} $ `.length : 0)
+  if (item.tool === TERMINAL_TYPE_TOOL) return item.title.slice(item.title.startsWith(`${item.detail} `) ? `${item.detail} `.length : 0)
   if (isTerminalRunTool(item.tool)) return item.title
   if (terminalToolKind(item.tool) !== 'run') return null
   try {
@@ -59,7 +59,12 @@ function antumiCall(item: ApprovalItem, tool: ToolItem | undefined, agents: Save
   const name = antumiToolPresentation(item.tool) ? item.tool : antumiToolPresentation(tool.name) ? tool.name : null
   return name ? { name, title: antumiToolTitle(tool, agents) } : null
 }
+// Whether what it types goes to a program in the user's terminal: core offers no lasting yes to that.
+function answersProgram(item: ApprovalItem): boolean {
+  return item.tool === TERMINAL_TYPE_TOOL && !item.decisions.includes('allowForSession')
+}
 function decisionLabel(item: ApprovalItem, decision: ChatDecision): string {
+  if (decision === 'allow' && answersProgram(item)) return t('ChatRequestCards.typeOnce')
   return (isHostApproval(item) ? HOST_DECISION_LABEL : isUploadApproval(item) ? UPLOAD_DECISION_LABEL : isTaskRepositoriesApproval(item) ? REPOSITORIES_DECISION_LABEL : item.tool === TERMINAL_TYPE_TOOL ? TYPING_DECISION_LABEL : isTerminalRunTool(item.tool) ? TERMINAL_DECISION_LABEL : DECISION_LABEL)[decision]
 }
 const RESOLUTION_TEXT: Record<NonNullable<ApprovalItem['resolution']>, string> = localized(() => ({
@@ -230,7 +235,7 @@ export function ChatApprovalCard({ conversationId, item, tool, singleApproval = 
       : repositories
         ? <>{t('ChatRequestCards.agentWantsTaskInRepositories')}</>
         : terminal !== null
-          ? <>{tr('ChatRequestCards.agentWantsToRunInTheTerminal', { value1: <span className="mono">{commandKeyword(terminal)}</span> })}</>
+          ? <>{tr(answersProgram(item) ? 'ChatRequestCards.agentWantsToTypeInTheTerminal' : 'ChatRequestCards.agentWantsToRunInTheTerminal', { value1: <span className="mono">{commandKeyword(terminal)}</span> })}</>
           : <>{toolLabel(antumi?.name ?? item.tool)}{title && <> <span className="mono">{title}</span></>}</>
   const submit = () => {
     if (!current) return
@@ -274,7 +279,7 @@ export function ChatApprovalCard({ conversationId, item, tool, singleApproval = 
       {terminal !== null ? (
         <>
           <CommandBlock command={terminal} />
-          {typedInto ? <p className="chat-request-detail muted">{t('ChatRequestCards.typedInYourTerminal', { terminal: typedInto })}</p> : <p className="chat-request-detail muted">{tr('ChatRequestCards.runInATabInAntumiSTerminal', { value1: isTerminalRunTool(item.tool) && item.detail ? t('ChatRequestCards.directory', { value1: item.detail }) : '' })}</p>}
+          {typedInto ? <p className="chat-request-detail muted">{answersProgram(item) ? t('ChatRequestCards.typedToProgram', { terminal: typedInto }) : t('ChatRequestCards.typedInYourTerminal', { terminal: typedInto })}</p> : <p className="chat-request-detail muted">{tr('ChatRequestCards.runInATabInAntumiSTerminal', { value1: isTerminalRunTool(item.tool) && item.detail ? t('ChatRequestCards.directory', { value1: item.detail }) : '' })}</p>}
         </>
       ) : command && !tool
         // A subagent's command has no call in this chat: its title is the command.
