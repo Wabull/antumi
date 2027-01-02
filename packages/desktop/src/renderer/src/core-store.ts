@@ -50,6 +50,7 @@ import {
   type ConversationRuleSnapshots,
   type SavedChatCommand,
   type ModelProvider,
+  type McpSignInState,
   type Conversation,
   type ComputerAwakeStatus,
   type ChatSettings,
@@ -1665,7 +1666,7 @@ export async function beginMcpSignIn(host: HostKey, name: string): Promise<strin
 }
 
 // How a remote MCP server's sign-in stands; asked quietly, the next ask tries again.
-export async function mcpSignInState(host: HostKey, name: string): Promise<{ state: 'none' | 'waiting' | 'done' | 'failed'; error: string | null } | null> {
+export async function mcpSignInState(host: HostKey, name: string): Promise<McpSignInState | null> {
   const { rpc } = coreOf(host).getState()
   if (!rpc) return null
   try {

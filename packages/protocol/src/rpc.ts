@@ -84,7 +84,7 @@ import { Squad, SquadFields, SquadMember, SquadRun, SquadWork, SquadPlanRef } fr
 import { KnowledgeFolder, KnowledgeVault } from './knowledge'
 import { CommitSha, LocalSkillFolder, RecommendedSkillRepo, SkillActivation, SkillName, SkillRepo, SkillRepoId, SkillSearchResult, SkillUpdateCheck } from './skills'
 import { MAX_TODO_BATCH_ITEMS, TodoBatchFailure, TodoBatchTarget, TodoDraft, TodoList, TodoRefusal, TodoText, TodoTitle } from './todos'
-import { McpImportCandidate, McpImportItem, McpProbe, McpServer, McpServerInput, McpServerName } from './mcp'
+import { McpImportCandidate, McpImportItem, McpProbe, McpServer, McpServerInput, McpServerName, McpSignInState } from './mcp'
 import { McpRegistryCatalog, McpRegistrySearch } from './mcp-registry'
 import { ModelProvider, ModelProviderId, ModelProviderInput, ModelProviderModels, ModelProviderModelsQuery, ModelProviderProbe } from './model-provider'
 import { AccountCheckin, AccountCheckinClaim, AccountCredits, AccountKey, AgentAccount, AgentAccountId, AgentAccounts, BrowserSignInState, MobileAccounts } from './agent-account'
@@ -904,7 +904,7 @@ export const rpcMethods = {
   // Signs in to a remote server that requires it, as MCP's authorization does it: the page for the user to sign in at is returned at
   // once, and the sign-in waits in core for the browser to come back (up to five minutes); mcpServers.signInState says how it stands.
   'mcpServers.signIn': { params: z.object({ name: McpServerName }), result: z.object({ url: z.string() }) },
-  'mcpServers.signInState': { params: z.object({ name: McpServerName }), result: BrowserSignInState },
+  'mcpServers.signInState': { params: z.object({ name: McpServerName }), result: McpSignInState },
   // Forgets a remote server's sign-in (mcpServers.signIn).
   'mcpServers.signOut': { params: z.object({ name: McpServerName }), result: Ok },
   // Servers of the official MCP Registry (feature mcp-registry): the ones Antumi lists, and a search of

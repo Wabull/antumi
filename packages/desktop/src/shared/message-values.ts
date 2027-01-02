@@ -2398,6 +2398,8 @@ export interface MessageValues {
   "McpSettingsSection.signedIn": NoValues
   "McpSettingsSection.signInRequired": NoValues
   "McpSettingsSection.signInDone": NoValues
+  "McpSettingsSection.signInNoCallback": NoValues
+  "McpSettingsSection.signInInvalidResponse": NoValues
   "McpSettingsSection.clientId": NoValues
   "McpSettingsSection.clientIdOptional": NoValues
   "McpSettingsSection.clientIdHint": NoValues

@@ -2527,6 +2527,8 @@
     "signedIn": "已登录",
     "signInRequired": "这个服务器要求登录后才能连接。",
     "signInDone": "登录成功，令牌由 Antumi 自动续期。",
+    "signInNoCallback": "Antumi 没有收到浏览器返回的授权，请重新登录。",
+    "signInInvalidResponse": "浏览器返回的登录响应无效，请重新登录。",
     "clientId": "客户端 ID",
     "clientIdOptional": "可选",
     "clientIdHint": "登录服务不支持自动登记时才填。"

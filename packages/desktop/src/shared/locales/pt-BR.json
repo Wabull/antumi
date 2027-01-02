@@ -2527,6 +2527,8 @@
     "signedIn": "Conectado",
     "signInRequired": "Este servidor pede que você faça login antes de conectar.",
     "signInDone": "Login concluído. Antumi renova o token sozinho.",
+    "signInNoCallback": "O Antumi não recebeu a autorização de login do navegador. Entre novamente.",
+    "signInInvalidResponse": "O navegador retornou uma resposta de login inválida. Entre novamente.",
     "clientId": "ID do cliente",
     "clientIdOptional": "Opcional",
     "clientIdHint": "Só se o serviço de login não registrar clientes automaticamente."

@@ -2527,6 +2527,8 @@
     "signedIn": "Signed in",
     "signInRequired": "This server asks you to sign in before it can be reached.",
     "signInDone": "Signed in. Antumi renews the token by itself.",
+    "signInNoCallback": "Antumi did not receive sign-in authorization from the browser. Sign in again.",
+    "signInInvalidResponse": "The browser returned an invalid sign-in response. Sign in again.",
     "clientId": "Client ID",
     "clientIdOptional": "Optional",
     "clientIdHint": "Only if the sign-in service does not register clients automatically."

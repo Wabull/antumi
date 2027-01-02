@@ -142,6 +142,49 @@ const actions = [
   ['Test connection', 'existing']
 ] as const
 
+describe.each(['en', 'zh-CN'] as const)('MCP browser sign-in failures in %s', (language) => {
+  const external = 'HTTP 400: 服务端拒绝\nCheck the test client'
+  const legacy = '没有等到浏览器返回，请重新登录'
+
+  it.each([
+    ['mcp-sign-in-no-callback', legacy, 'Antumi did not receive sign-in authorization from the browser. Sign in again.', 'Antumi 没有收到浏览器返回的授权，请重新登录。'],
+    ['mcp-sign-in-invalid-response', '浏览器返回的授权不对，请重新登录', 'The browser returned an invalid sign-in response. Sign in again.', '浏览器返回的登录响应无效，请重新登录。'],
+    [undefined, legacy, legacy, legacy],
+    [undefined, external, external, external],
+    ['future-sign-in-reason', external, external, external]
+  ] as const)('renders the sign-in status for %s with detail %s', async (reason, error, en, zh) => {
+    await setLanguage(language)
+    const url = 'https://mcp.example.com/mcp'
+    const server = httpServer('login', url)
+    const page = 'https://mcp.example.com/authorize'
+    const core = fakeCore({
+      'mcpServers.probe': () => ({ ok: false, tools: [], stderr: null, at: 1, error: 'HTTP 401', signInRequired: true }),
+      'mcpServers.signIn': () => ({ url: page }),
+      'mcpServers.signInState': () => ({ state: 'failed', reason, error })
+    }, ['mcp-servers'])
+    testCore.setState({ connection: 'connected', rpc: core.rpc, mcpServers: [server] })
+    const place = mount()
+    await probeExisting(place)
+    await waitFor(() => place.node.textContent.includes(t('McpSettingsSection.signIn')), 'the sign-in button')
+
+    const originalWindow = window
+    const open = vi.fn()
+    vi.stubGlobal('window', { ...window, open })
+    vi.useFakeTimers()
+    try {
+      await act(async () => { click(place, t('McpSettingsSection.signIn')) })
+      expect(open).toHaveBeenCalledWith(page, '_blank', 'noopener')
+      await act(async () => { await vi.advanceTimersByTimeAsync(2000) })
+      expect(core.params('mcpServers.signInState')).toEqual([{ name: server.name }])
+      const status = language === 'en' ? 'Sign-in did not finish: ' + en : '登录没有完成：' + zh
+      expect(all(place, (element) => element.getAttribute('role') === 'status').map((element) => element.textContent)).toContain(status)
+    } finally {
+      vi.useRealTimers()
+      vi.stubGlobal('window', originalWindow)
+    }
+  })
+})
+
 describe.each(Object.keys(connectionFailed) as (keyof typeof connectionFailed)[])('MCP connection test errors in %s', (language) => {
   it.each(actions)('localizes %s from an unreachable Remote URL', async (_action, kind) => {
     await setLanguage(language)

@@ -1,5 +1,6 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto'
 import { createServer } from 'node:http'
+import type { McpSignInState } from '@antumi/protocol'
 import { z } from 'zod'
 import type { CredentialStore } from './credential-store'
 import { signInAddress, signInFetch } from './mcp-oauth-address'
@@ -206,8 +207,6 @@ export async function renewSignIn(load: () => Promise<Pick<CredentialStore, 'get
   return next
 }
 
-export type McpSignInState = { state: 'none' | 'waiting' | 'done' | 'failed'; error: string | null }
-
 // The sign-in of each remote server: begun from the settings page, finished when the browser comes back, and kept for the agents
 // to reach the server with. A sign-in begun again takes the place of one still waiting.
 export class McpSignIns {
@@ -257,13 +256,17 @@ export class McpSignIns {
         this.closers.delete(name)
         if (this.states.get(name) !== mine) return
         try {
-          if (!code) throw new Error('没有等到浏览器返回，请重新登录')
-          if (!sameState(state, proof.state)) throw new Error('浏览器返回的授权不对，请重新登录')
+          if (!code) throw new Rejection('mcp-sign-in-no-callback', '没有等到浏览器返回，请重新登录')
+          if (!sameState(state, proof.state)) throw new Rejection('mcp-sign-in-invalid-response', '浏览器返回的授权不对，请重新登录')
           const tokens = await exchangeCode(grant, code, listener.redirectUri, proof.verifier, this.now(), this.fetchImpl)
           await this.credentials.set(MCP_SIGN_IN, name, { kind: MCP_SIGN_IN, payload: signInPayload({ ...grant, ...tokens }), account: null, updatedAt: this.now() })
           this.states.set(name, { state: 'done', error: null })
         } catch (error) {
-          this.states.set(name, { state: 'failed', error: error instanceof Error ? error.message : String(error) })
+          this.states.set(name, {
+            state: 'failed',
+            error: error instanceof Error ? error.message : String(error),
+            ...(error instanceof Rejection ? { reason: error.reason } : {})
+          })
         }
         this.changed()
       })

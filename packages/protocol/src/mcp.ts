@@ -40,6 +40,14 @@ export const McpServer = z.object({
 })
 export type McpServer = z.infer<typeof McpServer>
 
+export const McpSignInState = z.object({
+  state: z.enum(['none', 'waiting', 'done', 'failed']),
+  error: z.string().nullable(),
+  // Older clients display error. Clients that recognize the reason can localize it.
+  reason: z.string().optional()
+})
+export type McpSignInState = z.infer<typeof McpSignInState>
+
 // A secret as an edit gives it: a new value, or null to keep the one stored under that key. A key
 // left out is removed.
 export const McpSecretInput = z.object({ key: z.string(), value: z.string().max(16_384).nullable() })

@@ -152,16 +152,18 @@ describe('signing in to a remote MCP server', () => {
     expect(await store.probe('devops')).toMatchObject({ ok: false, signInRequired: true })
   })
 
-  it('refuses a page that comes back with another state, and keeps nothing', async () => {
+  it.each([
+    ['without a code', { state: 'unused' }, 'mcp-sign-in-no-callback', '没有等到浏览器返回，请重新登录'],
+    ['with another state', { code: 'code-1', state: 'different' }, 'mcp-sign-in-invalid-response', '浏览器返回的授权不对，请重新登录']
+  ] as const)('reports a browser return %s and keeps nothing', async (_label, params, reason, error) => {
     await store.save(remoteInput())
     const { url } = await store.signIn('devops')
-    console.log('REMOTE', JSON.stringify({ mcp: remote.mcp, auth: remote.auth }))
     const page = new URL(url)
     const back = new URL(page.searchParams.get('redirect_uri') ?? '')
-    back.search = new URLSearchParams({ code: 'code-1', state: 'forged' }).toString()
+    back.search = new URLSearchParams(Object.entries(params)).toString()
     await fetch(back)
     for (let i = 0; i < 100 && store.signInState('devops').state === 'waiting'; i++) await new Promise((resolve) => setTimeout(resolve, 10))
-    expect(store.signInState('devops')).toMatchObject({ state: 'failed', error: expect.stringContaining('授权不对') })
+    expect(store.signInState('devops')).toEqual({ state: 'failed', reason, error })
     expect(credentials.get(MCP_SIGN_IN, 'devops')).toBeNull()
     expect(remote.tokens).toEqual([])
   })

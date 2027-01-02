@@ -3,7 +3,7 @@ import { SupportActions } from './ContactAuthor'
 import { localized, t, tr, translation } from '../i18n'
 import { mcpProbeErrorText } from '../mcp-probe-text'
 import { useEffect, useId, useState, type FormEvent } from 'react'
-import { AGENT_KINDS, agentDescriptor, isPluginToolsServer, McpServerName, type AgentKind, type McpImportCandidate, type McpProbe, type McpRegistryEntry, type McpServer, type McpServerInput } from '@antumi/protocol'
+import { AGENT_KINDS, agentDescriptor, isPluginToolsServer, McpServerName, type AgentKind, type McpImportCandidate, type McpProbe, type McpRegistryEntry, type McpServer, type McpServerInput, type McpSignInState } from '@antumi/protocol'
 import { beginMcpSignIn, mcpSignInState, signOutMcpServer, useCore, useMcpRegistrySupported, usePerform, useHostKey } from '../core-store'
 import { showError } from '../window-store'
 import { agentLabel } from '../labels'
@@ -278,12 +278,20 @@ function ProbeResult({ probe }: { probe: McpProbe | 'running' | 'unavailable' })
   )
 }
 
+function mcpSignInErrorText({ reason, error }: McpSignInState): string {
+  switch (reason) {
+    case 'mcp-sign-in-no-callback': return t('McpSettingsSection.signInNoCallback')
+    case 'mcp-sign-in-invalid-response': return t('McpSettingsSection.signInInvalidResponse')
+    default: return error ?? ''
+  }
+}
+
 // The sign-in to a remote MCP server that asks for one: core waits for the browser to come back (up to five minutes); the page
 // is opened by the browser of this computer, and can be opened or copied from here as well.
 function McpSignIn({ name, onClose, onSignedIn }: { name: string; onClose: () => void; onSignedIn: () => void }) {
   const host = useHostKey()
   const [url, setUrl] = useState<string | null>(null)
-  const [state, setState] = useState<{ state: string; error: string | null }>({ state: 'waiting', error: null })
+  const [state, setState] = useState<McpSignInState>({ state: 'waiting', error: null })
   const [copied, setCopied] = useState(false)
   useEffect(() => {
     let stopped = false
@@ -311,7 +319,7 @@ function McpSignIn({ name, onClose, onSignedIn }: { name: string; onClose: () =>
         <button type="button" className="button ghost" onClick={() => void navigator.clipboard.writeText(url).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2000) }, () => showError(t('fileActions.copyFailedTryAgain')))}>{copied ? t('AgentAccounts.signInLinkCopied') : t('AgentAccounts.browserCopy')}</button>
       </>}
       <span className="settings-row-description" role="status">
-        {state.state === 'done' ? t('McpSettingsSection.signInDone') : state.state === 'failed' ? tr('AgentAccounts.browserFailed', { value1: state.error ?? '' }) : t('AgentAccounts.browserWaiting')}
+        {state.state === 'done' ? t('McpSettingsSection.signInDone') : state.state === 'failed' ? tr('AgentAccounts.browserFailed', { value1: mcpSignInErrorText(state) }) : t('AgentAccounts.browserWaiting')}
       </span>
       <button type="button" className="button ghost" onClick={onClose}>{t('AgentAccounts.browserClose')}</button>
     </div>
