@@ -26,13 +26,14 @@ import { serviceTierChoices, serviceTierName } from '../service-tier'
 import { pop, push, useNavigation } from '../navigation'
 import { canHandOff, canOperate, cancelQueued, EMPTY_DRAFT, interrupt, isCurrentPairing, loadOlder, releaseQueued, restoreDelivery, synchronizeDelivery, submitDraft, setDraft, setDraftText, setOption, unwatch, uploadFile, useSession, viewsOnly, watch } from '../session'
 import { withDeliveries } from '../chat-deliveries'
+import { queuedMessageText } from '../chat-text'
 import { composerBusy, turnRunning } from '../conversation-actions'
 import { memberModeSwitchable, offeredPermissionModes, optionLocks } from '../conversation-options'
 import { openRequest } from '../open-request'
 import { showingConversation } from '../push'
 import { radius, space, type, useTheme } from '../theme'
 import { composerAction, composerShape, draftEmpty, optionsEntry } from '../composer-state'
-import { textWithoutUploadedFiles, uploadedFiles } from '../uploaded-files'
+import { uploadedFiles } from '../uploaded-files'
 import { handOffable } from './HandoffScreen'
 
 type StateItem = Extract<ChatItem, { kind: 'state' }>
@@ -147,7 +148,7 @@ function QueuedMessages({ conversation, state, canInsert }: { conversation: Conv
         <Text style={[type.meta, { color: theme.textMuted }]}>{t('queuedTucked', { count: queue.length })}</Text>
       </View>
       {queue.map((entry) => {
-        const text = textWithoutUploadedFiles(entry.text, entry.references)
+        const text = queuedMessageText(entry.text, entry.references)
         const files = uploadedFiles(entry.references)
         return (
           <View key={entry.ref} style={styles.queueEntry}>

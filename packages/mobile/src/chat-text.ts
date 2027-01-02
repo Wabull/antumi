@@ -1,5 +1,6 @@
-import { antigravityProviderError, CONTEXT_COMPACTED, cursorProviderError, formatTokens, formatTps, formatTtfb, hasRequestPerformanceDetails, proposalName, proposalOf, scheduledRunIn, turnPerformance, turnPerformanceVisibility, type ChatItem, type RoutineRunNote, type TurnMetricsCapability } from '@antumi/protocol'
+import { antigravityProviderError, CONTEXT_COMPACTED, cursorProviderError, formatTokens, formatTps, formatTtfb, hasRequestPerformanceDetails, proposalName, proposalOf, scheduledRunIn, turnPerformance, turnPerformanceVisibility, withoutMessageNotes, type ChatItem, type ChatReference, type RoutineRunNote, type TurnMetricsCapability } from '@antumi/protocol'
 import { fill, locale, strings, t } from './i18n'
+import { textWithoutUploadedFiles } from './uploaded-files'
 
 // How the chat's own lines read (desktop ConversationChat, chat-notices and ChatUsageLimit), in this
 // app's words.
@@ -132,6 +133,11 @@ export function runLabel(text: string): string | null {
   const run = scheduledRunIn(text)
   if (!run) return null
   return run.wake ? t('agentWake') : run.routine ? t('routineRunOf', { title: run.routine }) : t('scheduledRun')
+}
+
+export function queuedMessageText(text: string, references?: readonly ChatReference[]): string {
+  const written = textWithoutUploadedFiles(text, references)
+  return withoutMessageNotes(written) || runLabel(written) || (written ? t('queuedNoText') : '')
 }
 
 // What a question or a proposal asks, and how it ended: a proposal's line says it in one.

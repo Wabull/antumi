@@ -1,5 +1,5 @@
 import type { ChatItem, Notice, Question, RunNote, ToolCall, TurnEnd, UsageLimit } from './chat'
-import { scheduledRunIn } from './message-notes'
+import { scheduledRunIn, withoutMessageNotes } from './message-notes'
 import { resourceKey, say, sayIfKnown } from './words'
 
 // The chat's words, as the Android app puts them (packages/mobile/src/chat-text.ts and
@@ -231,6 +231,10 @@ export function runLabel(text: string): string {
   if (run === null) return ''
   if (run.wake) return say('agent_wake')
   return run.routine !== null ? say('routine_run_of', run.routine) : say('scheduled_run')
+}
+
+export function queuedMessageText(text: string): string {
+  return withoutMessageNotes(text) || runLabel(text) || (text ? say('queued_no_text') : '')
 }
 
 export interface QuestionLine {

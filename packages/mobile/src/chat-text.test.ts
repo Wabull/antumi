@@ -1,9 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
-  proposalItem, scheduledRunMessage, UNATTENDED_NOTE, userAnswerMessage, userQuestionItem, WAKE_NOTE, withoutMessageNotes, type Proposal, type ProposalOutcome, type UserQuestionState
+  chatReferencesFor, proposalItem, routineRunsNote, scheduledRunMessage, UNATTENDED_NOTE, userAnswerMessage, userQuestionItem, WAKE_NOTE, withoutMessageNotes,
+  type ChatReference, type Proposal, type ProposalOutcome, type UserQuestionState
 } from '@antumi/protocol'
-import { compactionLabel, questionLine, routineNoteText, runLabel } from './chat-text'
+import { NOTE_CASES, PLAIN, RUN_CASES, STACKED } from '../../protocol/src/message-notes.cases'
+import { compactionLabel, questionLine, queuedMessageText, routineNoteText, runLabel } from './chat-text'
 import { fill, strings } from './i18n'
+import { appendUploadedFiles, uploadedFiles } from './uploaded-files'
 
 describe('messages the user did not write', () => {
   it('names a wake-up the agent booked, a routine’s run and a scheduled one, and nothing of the user’s own', () => {
@@ -11,6 +14,41 @@ describe('messages the user did not write', () => {
     expect(runLabel(scheduledRunMessage(UNATTENDED_NOTE, 'look around', 'Morning report'))).toBe(fill(strings.routineRunOf, { title: 'Morning report' }))
     expect(runLabel(scheduledRunMessage(UNATTENDED_NOTE, 'go on'))).toBe(strings.scheduledRun)
     expect(runLabel('look at CI')).toBeNull()
+  })
+})
+
+describe('queued message previews', () => {
+  it('keeps authored text, quotes and references after a routine note', () => {
+    const authored = '> Previous result\n\nPlease check @src/example.ts.\n再检查一遍。'
+    const file = { path: '/attachments/example.txt', name: 'example.txt', size: 42 }
+    const message = appendUploadedFiles(authored, [file], 'codex')
+    const { message: noted, shown } = NOTE_CASES.routineRuns[0]!
+    const queued = noted.slice(0, -shown.length) + message.text
+    const path = '@src/example.ts'
+    const start = authored.indexOf(path)
+    const mention: ChatReference = { start, end: start + path.length, target: { kind: 'file', path: '/work/src/example.ts', relative: 'src/example.ts' } }
+    const references = chatReferencesFor(message.text, queued, [mention, ...message.references])
+    expect(queuedMessageText(queued, references)).toBe(authored)
+    expect(queued.slice(references[0]?.start, references[0]?.end)).toBe(path)
+    expect(uploadedFiles(references)).toEqual([file])
+    expect(queuedMessageText(message.text, message.references)).toBe(authored)
+  })
+
+  it('uses the same current and older note forms as sent chat', () => {
+    for (const { message, shown } of [...Object.values(NOTE_CASES).flat(), STACKED]) {
+      expect(queuedMessageText(message)).toBe(shown)
+    }
+    for (const { message, text } of RUN_CASES) {
+      expect(queuedMessageText(message)).toBe(text || runLabel(message))
+    }
+    for (const text of [...PLAIN, ' \tOrdinary text\n']) expect(queuedMessageText(text)).toBe(text)
+  })
+
+  it('labels a note-only queue entry and leaves an attachment-only entry without text', () => {
+    expect(queuedMessageText(routineRunsNote([]))).toBe(strings.queuedNoText)
+    const file = { path: '/attachments/example.txt', name: 'example.txt', size: 42 }
+    const message = appendUploadedFiles('', [file], 'codex')
+    expect(queuedMessageText(message.text, message.references)).toBe('')
   })
 })
 

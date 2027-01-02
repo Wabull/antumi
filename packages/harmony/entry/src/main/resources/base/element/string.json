@@ -237,6 +237,10 @@
       "value": "排队中 · %d 条，回合结束后依次发送"
     },
     {
+      "name": "queued_no_text",
+      "value": "无消息正文"
+    },
+    {
       "name": "cancel",
       "value": "取消"
     },

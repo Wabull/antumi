@@ -1,5 +1,6 @@
 import { PALETTE_KEY, Space, Type, currentColors } from '../common/Theme';
 import { Queued } from '../model/chat';
+import { queuedMessageText } from '../model/chat-text';
 import { PaletteColors } from '../model/palettes';
 import { Session } from '../session/session';
 import { confirmTap, tap } from '../platform/Haptics';
@@ -32,7 +33,7 @@ export struct QueuedMessages {
         .width('100%')
         ForEach(this.queue, (entry: Queued) => {
           Row({ space: Space.md }) {
-            Text(entry.text)
+            Text(queuedMessageText(entry.text))
               .fontSize(Type.rowSub.size)
               .lineHeight(Type.rowSub.line)
               .fontColor(this.colors.text)
