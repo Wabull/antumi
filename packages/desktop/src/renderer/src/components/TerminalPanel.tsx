@@ -2,16 +2,18 @@ import { t, tr } from '../i18n'
 import { memo, useEffect, useRef, useState } from 'react'
 import type { Terminal } from '@antumi/protocol'
 import { addQuote } from '../chat-quotes'
-import { closeTerminal, openTerminal, toggleTerminalPanel, useCore, useWindowAndCore, useTerminalCommandsSupported, type CoreState, useHostKey } from '../core-store'
+import { closeTerminal, openTerminal, toggleTerminalPanel, useCore, useWindowAndCore, useSshTerminalsSupported, useTerminalCommandsSupported, type CoreState, useHostKey } from '../core-store'
 import { selectTerminal, setTerminalMaximized, useWindow, type WindowState } from '../window-store'
 import { thisPanelKind } from '../panel-window-kind'
 import { hideThisPanel, quoteFromPanel } from '../panel-window-page'
 import { useOutOfReach } from '../host-links'
+import { HostIcon } from './HostIcon'
 import { RowHostMark } from './HostMark'
 import { ProfileAvatar } from './AgentAvatar'
 import { AgentIcon, CloseIcon, MaximizeIcon, PlusIcon, QuoteIcon, RestoreIcon } from './icons'
 import { PanelWindowButton } from './PanelWindowButton'
 import { SessionTerminal } from './SessionTerminal'
+import { SshTerminalButton } from './SshTerminalMenu'
 import { TerminalCommandsButton } from './TerminalCommandsMenu'
 import { terminalSelection } from './terminal-surface'
 import { usePanelShortcut } from '../panel-shortcuts'
@@ -75,6 +77,7 @@ function TabLabel({ terminal, agent, profile }: { terminal: Terminal; agent: Cor
   const failed = terminal.exited && terminal.exitCode !== 0
   return (
     <>
+      {terminal.ssh && <span className="terminal-tab-agent" aria-hidden="true"><HostIcon kind="ssh" /></span>}
       {terminal.conversationId && <span className="terminal-tab-agent" aria-hidden="true">{profile ? <ProfileAvatar profile={profile} /> : <AgentIcon agent={agent} />}</span>}
       {/* Before the command, which a narrow tab cuts short. */}
       {terminal.exited && <span className="terminal-tab-exit" data-failed={failed || undefined}>{failed ? terminal.exitCode ?? t('SquadWorkPanel.ended') : '✓'}</span>}
@@ -86,6 +89,7 @@ function TabLabel({ terminal, agent, profile }: { terminal: Terminal; agent: Cor
 function tabTitle(terminal: Terminal, owner: string | null): string {
   if (!terminal.command) return terminal.cwd
   const ended = terminal.exited ? t('TerminalPanel.ended', { value1: terminal.exitCode === null || terminal.exitCode === undefined ? '' : t('TerminalPanel.exitCode', { value1: terminal.exitCode }) }) : ''
+  if (terminal.ssh) return `${t('SshTerminalMenu.tabTitle', { server: terminal.ssh })}${ended}`
   return `${terminal.conversationId ? t('TerminalPanel.agentRun', { value1: owner ?? t('BrowserPanel.conversation') }) : ''}${terminal.command}\n${terminal.cwd}${ended}`
 }
 
@@ -123,6 +127,7 @@ export function TerminalPanel({ windowed = false }: { windowed?: boolean }) {
   const activeId = useWindow((s) => s.activeTerminalId)
   const maximized = useWindow((s) => s.terminalMaximized)
   const commandsSupported = useTerminalCommandsSupported()
+  const sshSupported = useSshTerminalsSupported()
   const away = useOutOfReach()
   const active = terminals.find((terminal) => terminal.id === activeId) ?? terminals.at(-1)
   const strip = useRef<HTMLDivElement>(null)
@@ -143,6 +148,7 @@ export function TerminalPanel({ windowed = false }: { windowed?: boolean }) {
           <button type="button" className="tool-button terminal-tab-add" aria-label={t('TerminalPanel.newTerminal')} data-tooltip={away ?? t('TerminalPanel.newTerminal')} disabled={away !== null} onClick={() => void openTerminal(host)}>
             <PlusIcon />
           </button>
+          {sshSupported && <SshTerminalButton />}
         </div>
         {commandsSupported && <TerminalCommandsButton terminal={active} />}
         <PanelWindowButton kind="terminal" windowed={windowed} />

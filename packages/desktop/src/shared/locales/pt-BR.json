@@ -6677,6 +6677,20 @@
     "addSavedCommand_2121": "{value1}Adicionar comando salvo{value2}",
     "selectedTerminalTextIsFilledInAutomatically": "O texto do terminal selecionado é preenchido automaticamente"
   },
+  "SshTerminalMenu": {
+    "title": "Conectar a um servidor SSH",
+    "server": "Servidor SSH",
+    "placeholder": "Pesquise ou digite user@host",
+    "recent": "Recentes",
+    "config": "De ~/.ssh/config",
+    "connectTo": "Conectar a {server}",
+    "connecting": "Conectando a {server}…",
+    "forget": "Remover {server} dos recentes",
+    "empty": "Nenhum servidor em ~/.ssh/config. Digite um, como user@host ou ssh://user@host:2222.",
+    "terminalOnly": "Conecta apenas este terminal. Para ter agentes, arquivos e Git no servidor também, mude a localização do tempo de execução em Configurações → Espaço de trabalho.",
+    "tabTitle": "SSH: {server}",
+    "unavailable": "O ssh não foi encontrado neste computador. No Windows, instale o “Cliente OpenSSH” em Configurações → Recursos opcionais; em outros sistemas, instale o OpenSSH."
+  },
   "TerminalPanel": {
     "quotedIn": "Citado em “{title}”",
     "quotedInComposer": "Citado no compositor",

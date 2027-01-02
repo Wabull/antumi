@@ -43,6 +43,12 @@ export function runLoginShell(shell: string, args: string[], { cwd, env, timeout
   })
 }
 
+// A variable as the user's own terminal has it, which an app started from the Dock does not: what
+// ~/.zshrc or ~/.bashrc exports. Null when it is unset there, or the shell gave no answer in time.
+export async function askLoginShellVariable(shell: string, name: 'SSH_AUTH_SOCK', timeoutMs: number, run: ShellRun = runLoginShell): Promise<string | null> {
+  return markedPath(await run(shell, ['-i', '-l', '-c', `printf '${PATH_MARK}%s${PATH_MARK}' "$${name}"`], { timeoutMs })) || null
+}
+
 // A shell's rc files may print lines of their own, so the PATH comes between marks.
 export function markedPath(stdout: string): string | null {
   const parts = stdout.split(PATH_MARK)

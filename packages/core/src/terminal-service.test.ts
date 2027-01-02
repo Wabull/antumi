@@ -410,6 +410,46 @@ describe('TerminalService', () => {
     expect(service.list()).toEqual([run])
   })
 
+  describe('a terminal on a server', () => {
+    const launch = async (destination: string) => ({ command: '/usr/bin/ssh', args: ['--', destination], env: { SSH_AUTH_SOCK: '/tmp/agent' } })
+    beforeEach(() => { service = new TerminalService(database, daemon, (list) => emitted.push(list), Date.now, null, launch) })
+
+    it('runs ssh itself in the user\'s home and says which server it is on', async () => {
+      const tab = await service.openSsh('root@box')
+      expect(daemon.spawns).toMatchObject([{ command: '/usr/bin/ssh', args: ['--', 'root@box'], cwd: os.homedir(), env: { SSH_AUTH_SOCK: '/tmp/agent', TERM_PROGRAM: 'Antumi' } }])
+      expect(tab).toMatchObject({ title: 'root@box', ssh: 'root@box', command: 'ssh root@box', exited: false })
+      expect(service.list()).toEqual([tab])
+    })
+
+    it('closes as a shell does when the user leaves, whatever the last command there came to', async () => {
+      for (const code of [0, 130]) {
+        const tab = await service.openSsh('box')
+        service.handleExit(tab.sessionId, code)
+        expect(service.list()).toEqual([])
+        expect(daemon.released).toContain(tab.sessionId)
+      }
+    })
+
+    it('stays to say why when ssh failed or was lost', async () => {
+      const failed = await service.openSsh('box')
+      service.handleExit(failed.sessionId, 255)
+      const lost = await service.openSsh('box')
+      service.handleExit(lost.sessionId)
+      expect(service.list()).toMatchObject([{ id: failed.id, exited: true, exitCode: 255 }, { id: lost.id, exited: true, exitCode: null }])
+      expect(daemon.released).toEqual([])
+    })
+
+    it('is found again by a core started anew, and closed if it ended meanwhile', async () => {
+      const open = await service.openSsh('box')
+      const left = await service.openSsh('box')
+      const session = (sessionId: string, exitCode: number | null) => ({ sessionId, exited: exitCode !== null, exitCode, io: 'pty' as const })
+      const restarted = new TerminalService(database, daemon, () => {})
+      restarted.reconcile([session(open.sessionId, null), session(left.sessionId, 0)])
+      expect(restarted.list()).toEqual([open])
+      restarted.close()
+    })
+  })
+
   describe('a quiet command', () => {
     // The daemon's pipes: one session, ended by the test or by being killed.
     function piped(ends: { onKill?: number | null } = {}) {

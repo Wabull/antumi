@@ -11,6 +11,7 @@ import { nodeLaunchHost, resolveCommand, type LaunchHost, type SessionInfo } fro
 import type { SessionHost } from './daemon-client'
 import { Rejection } from './rejection'
 import { terminalEnv, type ShellPrompt } from './shell-prompt'
+import { SSH_FAILED, sshLaunch } from './ssh-terminal'
 
 // Marks everything a terminal starts as its owner's, so a server the shell outlives still shows.
 function ownedBy(owner: ProcessOwner): Record<string, string> {
@@ -70,7 +71,7 @@ export function webAddressIn(raw: string): string | null {
 
 const DEFAULT_TAIL = 8000
 
-type Row = { id: string; sessionId: string; cwd: string; title: string; createdAt: number; conversationId: string | null; command: string | null; exited: number; exitCode: number | null; purpose: TerminalPurpose | typeof QUIET | null }
+type Row = { id: string; sessionId: string; cwd: string; title: string; createdAt: number; conversationId: string | null; command: string | null; exited: number; exitCode: number | null; purpose: TerminalPurpose | typeof QUIET | null; ssh: string | null }
 
 type TerminalPurpose = NonNullable<Terminal['purpose']>
 
@@ -105,7 +106,8 @@ export class TerminalService {
     private readonly daemon: SessionHost,
     private readonly emit: (terminals: Terminal[]) => void,
     private readonly now: () => number = Date.now,
-    private readonly prompt: Pick<ShellPrompt, 'env'> | null = null
+    private readonly prompt: Pick<ShellPrompt, 'env'> | null = null,
+    private readonly ssh: typeof sshLaunch = sshLaunch
   ) {
     this.db = new DatabaseSync(file)
     this.db.exec('PRAGMA journal_mode = WAL')
@@ -124,11 +126,11 @@ export class TerminalService {
   private rows(): Row[] {
     const rows: unknown[] = this.db
       .prepare(`SELECT id, session_id AS sessionId, cwd, title, created_at AS createdAt, conversation_id AS conversationId,
-        command, exited, exit_code AS exitCode, purpose FROM terminals ORDER BY created_at`)
+        command, exited, exit_code AS exitCode, purpose, ssh FROM terminals ORDER BY created_at`)
       .all()
     return rows.flatMap((row) => {
       const parsed = z.union([StoredTerminal, StoredQuiet]).safeParse(row)
-      return parsed.success ? [{ ...parsed.data, conversationId: parsed.data.conversationId ?? null, command: parsed.data.command ?? null, exitCode: parsed.data.exitCode ?? null, purpose: parsed.data.purpose ?? null }] : []
+      return parsed.success ? [{ ...parsed.data, conversationId: parsed.data.conversationId ?? null, command: parsed.data.command ?? null, exitCode: parsed.data.exitCode ?? null, purpose: parsed.data.purpose ?? null, ssh: parsed.data.ssh ?? null }] : []
     })
   }
 
@@ -288,6 +290,15 @@ export class TerminalService {
     return this.runFinite({ command: argv.command, args: [...argv.args] }, title, [argv.command, ...argv.args].join(' '), env, agent, cwd, unsetEnv, argv.io)
   }
 
+  // ssh itself in a tab, for the user to work on a server: what it asks (a password, a code, whether to
+  // trust a new host key) it asks there, and nothing of it is kept.
+  async openSsh(destination: string): Promise<Terminal> {
+    const launch = await this.ssh(destination)
+    await refreshActiveAgentProxy()
+    const proxy = applyActiveAgentProxy(null, launch.env)
+    return this.runFinite(launch, destination, `ssh ${destination}`, proxy.env, undefined, undefined, proxy.unsetEnv, undefined, destination)
+  }
+
   async upgradeCli(agent: AgentKind, upgradeId: string, argv: { command: string; args: string[] }): Promise<Terminal> {
     const cwd = os.homedir()
     await refreshActiveAgentProxy()
@@ -309,7 +320,7 @@ export class TerminalService {
   }
 
   // A finite command the user started and follows in a tab; command: how the tab names it.
-  private async runFinite(argv: { command: string; args: string[] }, title: string, command: string, env: Record<string, string> = {}, agent?: AgentKind, cwd = os.homedir(), unsetEnv?: readonly string[], io?: 'pipe'): Promise<Terminal> {
+  private async runFinite(argv: { command: string; args: string[] }, title: string, command: string, env: Record<string, string> = {}, agent?: AgentKind, cwd = os.homedir(), unsetEnv?: readonly string[], io?: 'pipe', ssh: string | null = null): Promise<Terminal> {
     const id = randomUUID()
     if (unsetEnv?.length && !(await this.daemon.request('info', {})).features?.includes('unset-env')) {
       ({ env, unsetEnv } = blankProxyUnset({ env, unsetEnv }))
@@ -317,9 +328,9 @@ export class TerminalService {
     }
     const launch = { ...argv, agent, cwd, env: { ...terminalEnv(), ...env, ...ownedBy({ kind: 'terminal', id }) }, ...(unsetEnv?.length ? { unsetEnv: [...unsetEnv] } : {}) }
     const { sessionId } = io === 'pipe' ? await this.daemon.request('spawnPipe', launch) : await this.daemon.request('spawn', { ...launch, cols: 120, rows: 32 })
-    const terminal = { id, sessionId, cwd, title, createdAt: this.now(), command }
-    this.db.prepare('INSERT INTO terminals (id, session_id, cwd, title, created_at, command) VALUES (?, ?, ?, ?, ?, ?)')
-      .run(terminal.id, sessionId, cwd, terminal.title, terminal.createdAt, terminal.command)
+    const terminal = { id, sessionId, cwd, title, createdAt: this.now(), command, ssh }
+    this.db.prepare('INSERT INTO terminals (id, session_id, cwd, title, created_at, command, ssh) VALUES (?, ?, ?, ?, ?, ?, ?)')
+      .run(terminal.id, sessionId, cwd, terminal.title, terminal.createdAt, terminal.command, ssh)
     this.changed()
     // A missing shell or download tool can end before the spawn reply reaches core.
     const attached = await this.daemon.request('attach', { sessionId }).catch(() => null)
@@ -456,7 +467,8 @@ export class TerminalService {
     this.remove(row.sessionId)
   }
 
-  // Interactive shells close on exit; finite commands keep their output and exit code.
+  // Interactive shells close on exit; finite commands keep their output and exit code. A server's shell
+  // closes as well, unless ssh itself failed or was lost: then its tab says why.
   handleExit(sessionId: string, exitCode: number | null = null): void {
     this.closedCommands.delete(sessionId)
     this.stopping.delete(sessionId)
@@ -465,6 +477,11 @@ export class TerminalService {
     if (row.command === null) return this.remove(sessionId)
     if (row.purpose === QUIET && !this.quiet.has(sessionId)) return void this.forget(sessionId).catch(() => {})
     if (row.exited === 1) return
+    if (row.ssh !== null && exitCode !== null && exitCode !== SSH_FAILED) {
+      this.remove(sessionId)
+      void this.daemon.request('release', { sessionId }).catch(() => {})
+      return
+    }
     this.db.prepare('UPDATE terminals SET exited = 1, exit_code = ? WHERE session_id = ?').run(exitCode, sessionId)
     if (row.purpose !== QUIET) this.changed()
     this.settle(sessionId, exitCode)

@@ -53,6 +53,7 @@ import type { TaskService } from './task-service'
 import type { UsageLimitResumes } from './usage-limit-resume'
 import { readableUsage, type UsageService } from './usage-service'
 import type { ConversationService } from './conversation-service'
+import { sshConfigHosts } from './ssh-config-hosts'
 import type { TerminalCommandStore } from './terminal-commands'
 import type { BookmarkStore } from './bookmarks'
 import type { BrowserHistoryStore } from './browser-history'
@@ -1739,6 +1740,8 @@ export function createRpcHandlers(
     'ports.stop': async (ref) => { await ports.stop(ref); return OK },
     'terminals.list': () => terminals.list(),
     'terminals.open': ({ cwd, colorPrompt }) => terminals.open(cwd, colorPrompt),
+    'terminals.sshHosts': () => sshConfigHosts(),
+    'terminals.openSsh': ({ destination }) => terminals.openSsh(destination),
     'terminals.run': ({ conversationId, command, cwd }) => {
       if (workspaceReadOnlyFor(conversations.get(conversationId))) throw new Rejection('read-only-workspace')
       return agentTerminals.run(conversationId, command, cwd)

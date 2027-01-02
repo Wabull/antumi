@@ -13,7 +13,7 @@ import { terminalSelection, typeIntoTerminal } from './terminal-surface'
 type Draft = { id?: string; label: string; command: string; run: boolean; projectPath: string | null }
 
 // Moves the focus along the menu's command rows, from the search box into the list and back.
-function moveFocus(event: KeyboardEvent<HTMLElement>) {
+export function moveFocus(event: KeyboardEvent<HTMLElement>) {
   if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
   const menu = event.currentTarget.closest('.terminal-commands')
   const rows = [...(menu?.querySelectorAll<HTMLElement>('.terminal-command-item') ?? [])]

@@ -6153,6 +6153,18 @@ export interface MessageValues {
   "TerminalCommandsMenu.noSavedCommandsAvailableForThisTerminal": NoValues
   "TerminalCommandsMenu.addSavedCommand_2121": { value1: unknown; value2: unknown }
   "TerminalCommandsMenu.selectedTerminalTextIsFilledInAutomatically": NoValues
+  "SshTerminalMenu.title": NoValues
+  "SshTerminalMenu.server": NoValues
+  "SshTerminalMenu.placeholder": NoValues
+  "SshTerminalMenu.recent": NoValues
+  "SshTerminalMenu.config": NoValues
+  "SshTerminalMenu.connectTo": { server: unknown }
+  "SshTerminalMenu.connecting": { server: unknown }
+  "SshTerminalMenu.forget": { server: unknown }
+  "SshTerminalMenu.empty": NoValues
+  "SshTerminalMenu.terminalOnly": NoValues
+  "SshTerminalMenu.tabTitle": { server: unknown }
+  "SshTerminalMenu.unavailable": NoValues
   "TerminalPanel.quotedIn": { title: unknown }
   "TerminalPanel.quotedInComposer": NoValues
   "TerminalPanel.quoteInChat": { value1: unknown }

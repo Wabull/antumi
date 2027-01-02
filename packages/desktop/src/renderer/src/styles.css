@@ -665,6 +665,12 @@ body.stacked-panel-resizing * {
   max-width: 100%;
 }
 
+/* The servers scroll by themselves, so the search box and the note stay in view. */
+.ssh-terminal-servers {
+  max-height: 212px;
+  overflow-y: auto;
+}
+
 .terminal-command-item {
   min-height: 32px;
   font-size: 14px;

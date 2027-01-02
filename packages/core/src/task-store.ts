@@ -805,7 +805,9 @@ export const MIGRATIONS = [
    CREATE INDEX IF NOT EXISTS chat_turns_ended ON chat_turns(ended_at) WHERE task_id IS NULL;`,
   // A delegated member the user archived by itself (ConversationStore.setArchived): 1, and it stays archived
   // when its caller is taken out.
-  `ALTER TABLE conversations ADD COLUMN archived_apart INTEGER NOT NULL DEFAULT 0;`
+  `ALTER TABLE conversations ADD COLUMN archived_apart INTEGER NOT NULL DEFAULT 0;`,
+  // The server a terminal is connected to over SSH (Terminal.ssh).
+  `ALTER TABLE terminals ADD COLUMN ssh TEXT;`
 ]
 
 

@@ -1407,7 +1407,7 @@ daemon.onEvent((event) => {
     sessionStream.forget(sessionId)
     // A routine's precheck: no agent, so it spent nothing and nothing it was is shown.
     if (terminals.isQuiet(sessionId)) return terminals.handleExit(sessionId, event.exitCode)
-    const installation = terminals.list().some((terminal) => terminal.sessionId === sessionId && !terminal.conversationId && terminal.command)
+    const installation = terminals.list().some((terminal) => terminal.sessionId === sessionId && !terminal.conversationId && terminal.command && !terminal.ssh)
     // The stage as it ran, before its end is recorded.
     const conversation = conversationsStore.bySession(sessionId)
     const stage = conversation && conversationsStore.activeStage(conversation.id)

@@ -16,9 +16,24 @@ export const Terminal = z.object({
   exited: z.boolean().optional(),
   exitCode: z.number().int().nullable().optional(),
   // A project's own command Antumi ran in a worktree (ProjectConfig), not the agent's.
-  purpose: z.enum(['setup', 'check']).nullable().optional()
+  purpose: z.enum(['setup', 'check']).nullable().optional(),
+  // The server it is connected to, as the user named it (SshDestination). Not another purpose: a
+  // client that does not know a value of that list refuses every terminal with it.
+  ssh: z.string().nullable().optional()
 })
 export type Terminal = z.infer<typeof Terminal>
+
+// What ssh takes as the server: an alias of ~/.ssh/config, user@host, or ssh://user@host:port. Never an option.
+export const SshDestination = z.string().min(1).max(255).regex(/^[^-\s\x00-\x1f\x7f][^\s\x00-\x1f\x7f]*$/)
+
+// A server named in ~/.ssh/config, with what its own entry says of it.
+export const SshConfigHost = z.object({
+  alias: SshDestination,
+  hostName: z.string().optional(),
+  user: z.string().optional(),
+  port: z.string().optional()
+})
+export type SshConfigHost = z.infer<typeof SshConfigHost>
 
 export const MAX_TERMINAL_COMMANDS = 200
 

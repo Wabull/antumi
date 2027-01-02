@@ -6677,6 +6677,20 @@
     "addSavedCommand_2121": "{value1}添加常用命令{value2}",
     "selectedTerminalTextIsFilledInAutomatically": "选中终端里的文字可直接带入"
   },
+  "SshTerminalMenu": {
+    "title": "连接 SSH 服务器",
+    "server": "SSH 服务器",
+    "placeholder": "搜索，或输入 user@host",
+    "recent": "最近连接",
+    "config": "来自 ~/.ssh/config",
+    "connectTo": "连接 {server}",
+    "connecting": "正在连接 {server}…",
+    "forget": "从最近连接中移除 {server}",
+    "empty": "~/.ssh/config 里没有服务器。可以直接输入，比如 user@host 或 ssh://user@host:2222。",
+    "terminalOnly": "只连接这个终端。要让智能体、文件和 Git 也在服务器上，请在「设置 → 工作区 → 运行位置」里切换。",
+    "tabTitle": "SSH：{server}",
+    "unavailable": "这台电脑上找不到 ssh。Windows 请在「设置 → 可选功能」里安装「OpenSSH 客户端」，其他系统请安装 OpenSSH。"
+  },
   "TerminalPanel": {
     "quotedIn": "已引用到「{title}」",
     "quotedInComposer": "已引用到输入框",

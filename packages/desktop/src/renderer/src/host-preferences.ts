@@ -1,4 +1,4 @@
-import { AgentKind, ChatPermissionMode, MAX_TASK_REPOS, ModelProviderId, PROJECT_COLORS, type ChatSettings } from '@antumi/protocol'
+import { AgentKind, ChatPermissionMode, MAX_TASK_REPOS, ModelProviderId, PROJECT_COLORS, SshDestination, type ChatSettings } from '@antumi/protocol'
 import { z } from 'zod'
 import { create, type StoreApi, type UseBoundStore } from 'zustand'
 import type { HostKey } from '../../shared/backend-location'
@@ -8,6 +8,7 @@ import { changesHostItem, heirNamed, HOST_PREFERENCES_ITEM, isHeir, learnOwner, 
 import { hostKeys, perHost } from './hosts'
 import type { PerHostStore } from './per-host-store'
 import { migratePreferencesRecord, PREFERENCES_KEY } from './preferences'
+import { MAX_RECENT_SSH_SERVERS } from './ssh-servers'
 
 export const MAX_PROJECT_NAME = 100
 
@@ -60,6 +61,8 @@ export const HostPreferences = z.object({
   // follow it, and those not listed here keep Antumi's own order after them. A host's, as the list
   // dragged is of those installed there, and the first of them is what its new work starts with.
   agentOrder: z.array(AgentKind).catch([]),
+  // The servers a terminal was last connected to from that host, the newest first.
+  recentSshServers: z.array(SshDestination).max(MAX_RECENT_SSH_SERVERS).catch([]),
   // The project the Git page last showed.
   gitLastProject: z.string().catch(''),
   // The repository last shown there of a project folder that holds several, by folder.

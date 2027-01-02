@@ -88,6 +88,7 @@ import { forgetDiffCommentDrafts } from './diff-comment-drafts'
 import { EMPTY_DISCUSSION_DRAFT, saveDiscussionComposerDraft } from './discussion-composer-drafts'
 import { forgetDiscussionPosts, receiveDiscussionPosts } from './discussions'
 import { fileScopeKey, forgetFileTabs, type FileScope } from './file-tabs'
+import { withRecentServer } from './ssh-servers'
 import { learnHostId, placeHost, setHostPreference, useHostPreferences } from './host-preferences'
 import { usePreferences } from './preferences'
 import { removeSidebarItem } from './sidebar-order'
@@ -708,6 +709,10 @@ export function useBrowserHistorySupported(): boolean {
   return useCore((s) => s.rpc?.features.includes('browser-history') ?? false)
 }
 
+export function useSshTerminalsSupported(): boolean {
+  return useCore((s) => s.rpc?.features.includes('terminal-ssh') ?? false)
+}
+
 export function useTerminalCommandsSupported(): boolean {
   return useCore((s) => s.rpc?.features.includes('terminal-commands') ?? false)
 }
@@ -1082,6 +1087,14 @@ export async function openTerminal(host: HostKey, cwd = contextFolder(useWindow.
   const colorPrompt = coreOf(host).getState().rpc?.features.includes('terminal-color-prompt') ? { colorPrompt: usePreferences.getState().colorPrompt } : {}
   const terminal = await perform(host, (rpc) => rpc.call('terminals.open', { cwd, ...colorPrompt }))
   if (terminal) showTerminalOf(host, terminal)
+  return terminal
+}
+
+export async function openSshTerminal(host: HostKey, destination: string): Promise<Terminal | null> {
+  const terminal = await perform(host, (rpc) => rpc.call('terminals.openSsh', { destination }))
+  if (!terminal) return null
+  setHostPreference(host, 'recentSshServers', withRecentServer(useHostPreferences.of(host).getState().recentSshServers, destination))
+  showTerminalOf(host, terminal)
   return terminal
 }
 

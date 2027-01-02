@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { askLoginShellPath, markedPath, runLoginShell, type ShellRun } from './login-shell'
+import { askLoginShellPath, askLoginShellVariable, markedPath, runLoginShell, type ShellRun } from './login-shell'
 
 const marked = (path: string) => `__ANTUMI_PATH__${path}__ANTUMI_PATH__`
 
@@ -19,6 +19,18 @@ describe('askLoginShellPath', () => {
     expect(await askLoginShellPath('/bin/zsh', undefined, run)).toEqual({ path: '/a', interactive: false })
     expect(await askLoginShellPath('/bin/zsh', undefined, async () => marked('/b'))).toEqual({ path: '/b', interactive: true })
     expect(await askLoginShellPath('/bin/zsh', undefined, async () => '')).toBeNull()
+  })
+})
+
+describe('askLoginShellVariable', () => {
+  it('asks the shell that reads rc files, within the time given', async () => {
+    const run: ShellRun = async (_shell, args, options) => args.includes('-i') && args.at(-1)?.includes('"$SSH_AUTH_SOCK"') && options?.timeoutMs === 50 ? `hello\n${marked('/tmp/agent')}` : ''
+    expect(await askLoginShellVariable('/bin/zsh', 'SSH_AUTH_SOCK', 50, run)).toBe('/tmp/agent')
+  })
+
+  it('is null when unset, or without an answer', async () => {
+    expect(await askLoginShellVariable('/bin/zsh', 'SSH_AUTH_SOCK', 50, async () => marked(''))).toBeNull()
+    expect(await askLoginShellVariable('/bin/zsh', 'SSH_AUTH_SOCK', 50, async () => '')).toBeNull()
   })
 })
 

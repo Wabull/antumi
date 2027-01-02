@@ -113,6 +113,7 @@ export function pullRequestBlockerText(eligibility: Pick<PullRequestEligibility,
 }
 
 const REASON_TEXT: Record<string, string> = localized(() => ({
+  'ssh-unavailable': t('SshTerminalMenu.unavailable'),
   'plugins-unreadable': t('PluginRecords.refused'),
   'plugins-all-off': t('PluginSettings.refusedAllOff'),
   'checkin-stale': t('PluginCheckin.stale'),
